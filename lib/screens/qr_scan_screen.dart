@@ -24,6 +24,31 @@ class _QrScanScreenState extends State<QrScanScreen> {
       body: Stack(
         children: [
           MobileScanner(
+            errorBuilder: (context, error) => Center(
+              child: Padding(
+                padding: const EdgeInsets.all(28),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.no_photography_outlined,
+                        color: Colors.white, size: 52),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Camera permission is needed to scan the QR code. '
+                      'Please allow camera access for Nexa Screen Share '
+                      'in your phone settings, then try again.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white, fontSize: 15, height: 1.5),
+                    ),
+                    const SizedBox(height: 20),
+                    FilledButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('Go back'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
             onDetect: (capture) {
               if (_done) return;
               for (final barcode in capture.barcodes) {
