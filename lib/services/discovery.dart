@@ -9,7 +9,7 @@ import 'store.dart';
 
 const discoveryPort = 47821;
 const sessionPort = 47822;
-const appVersion = '0.1.1';
+const appVersion = '0.1.2';
 
 /// Same-network discovery over UDP broadcast.
 /// Devices with the app open announce themselves every 2 seconds.
