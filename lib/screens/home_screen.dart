@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
+
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -8,7 +10,9 @@ import '../services/models.dart';
 import '../services/session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'devices_screen.dart';
 import 'qr_scan_screen.dart';
+import 'settings_screen.dart';
 import 'viewer_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -189,12 +193,15 @@ class _HomeScreenState extends State<HomeScreen> {
                       children: [
                         const GreenDot(),
                         const SizedBox(width: 6),
-                        Text(
-                          trusted
-                              ? 'Trusted • Auto connect'
-                              : '${d.platformLabel} • Tap to connect',
-                          style:
-                              TextStyle(color: context.muted, fontSize: 13),
+                        Expanded(
+                          child: Text(
+                            trusted
+                                ? 'Trusted • Auto connect'
+                                : '${d.platformLabel} • Tap to connect',
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                color: context.muted, fontSize: 13),
+                          ),
                         ),
                       ],
                     ),
@@ -247,17 +254,131 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _mobileLayout(BuildContext context, List<NearbyDevice> devices) {
+    // Design 2 "Dual Actions": two action tiles on top, compact
+    // nearby-device list below, badges fully inside.
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
       children: [
-        const AppHeader(),
+        AppHeader(
+          trailing: IconButton(
+            style: IconButton.styleFrom(
+              backgroundColor: Theme.of(context).cardTheme.color,
+              side: BorderSide(color: context.border),
+            ),
+            icon: const Icon(Icons.notifications_none, size: 21),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => SettingsScreen(services: s))),
+          ),
+        ),
         const SizedBox(height: 18),
         _statusBanner(context),
         if (s.session.statusMessage != null) const SizedBox(height: 14),
-        SectionTitle(
-            title: 'Nearby devices',
-            trailing: devices.isEmpty ? null : '${devices.length} found'),
-        const SizedBox(height: 12),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Material(
+                color: NexaColors.primary,
+                borderRadius: BorderRadius.circular(22),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(22),
+                  onTap: _scanQr,
+                  child: Container(
+                    height: 196,
+                    padding: const EdgeInsets.all(18),
+                    child: const Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.qr_code_2, size: 44, color: Colors.white),
+                        Spacer(),
+                        Text('Scan QR',
+                            style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 19,
+                                fontWeight: FontWeight.w800)),
+                        SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text('Connect directly',
+                                  style: TextStyle(
+                                      color: Colors.white70, fontSize: 13)),
+                            ),
+                            Icon(Icons.arrow_forward,
+                                size: 18, color: Colors.white),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Card(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(22),
+                  side: BorderSide(color: context.border),
+                ),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(22),
+                  onTap: () => _showMyQr(context),
+                  child: Container(
+                    height: 196,
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 46,
+                              height: 46,
+                              decoration: BoxDecoration(
+                                color: context.card2,
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: const Icon(Icons.screen_share,
+                                  size: 24, color: NexaColors.primary),
+                            ),
+                            const Spacer(),
+                            Icon(Icons.chevron_right,
+                                color: context.muted),
+                          ],
+                        ),
+                        const Spacer(),
+                        const Text('Share my screen',
+                            style: TextStyle(
+                                fontSize: 17, fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 5),
+                        Text(
+                          'Show a QR code for another device to scan',
+                          style:
+                              TextStyle(color: context.muted, fontSize: 13),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        Row(
+          children: [
+            const Text('Nearby devices',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            const Spacer(),
+            TextButton(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => DevicesScreen(services: s))),
+              child: const Text('See all'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
         if (devices.isEmpty)
           _emptyDevices(context)
         else
@@ -265,89 +386,151 @@ class _HomeScreenState extends State<HomeScreen> {
                 padding: const EdgeInsets.only(bottom: 12),
                 child: _deviceTile(context, d),
               )),
-        const SizedBox(height: 8),
-        FilledButton.icon(
-          onPressed: _scanQr,
-          icon: const Icon(Icons.qr_code_scanner, size: 26),
-          label: const Padding(
-            padding: EdgeInsets.symmetric(vertical: 6),
-            child: Text('Scan QR', style: TextStyle(fontSize: 18)),
-          ),
-        ),
-        const SizedBox(height: 6),
-        Center(
-          child: Text('Scan to connect directly, no accept needed',
-              style: TextStyle(color: context.muted, fontSize: 13)),
-        ),
-        const SizedBox(height: 16),
-        Card(
-          child: InkWell(
-            borderRadius: BorderRadius.circular(18),
-            onTap: () => _showMyQr(context),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  Container(
-                    width: 52,
-                    height: 52,
-                    decoration: BoxDecoration(
-                      color: context.card2,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: const Icon(Icons.screen_share,
-                        size: 28, color: NexaColors.primary),
-                  ),
-                  const SizedBox(width: 14),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Share my screen',
-                            style: TextStyle(
-                                fontSize: 16, fontWeight: FontWeight.w700)),
-                        SizedBox(height: 3),
-                        Text('Show a QR code for another device to scan'),
-                      ],
-                    ),
-                  ),
-                  const Icon(Icons.chevron_right),
-                ],
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
         _badges(context),
       ],
     );
   }
 
+  Widget _displayCard(BuildContext context, dynamic d, int index) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.monitor, color: NexaColors.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text('Display ${index + 1}',
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                ),
+                const GreenDot(),
+                const SizedBox(width: 6),
+                Text(d.primary ? 'Main display' : 'Extended',
+                    style: TextStyle(color: context.muted, fontSize: 12.5)),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Container(
+              height: 104,
+              decoration: BoxDecoration(
+                color: context.card2,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Stack(
+                children: [
+                  Positioned(
+                    left: 0,
+                    top: 0,
+                    bottom: 0,
+                    width: 120,
+                    child: Container(
+                      decoration: const BoxDecoration(
+                        color: NexaColors.primary,
+                        borderRadius: BorderRadius.only(
+                          topLeft: Radius.circular(14),
+                          bottomLeft: Radius.circular(14),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const Center(
+                    child: Icon(Icons.screen_share,
+                        size: 34, color: Colors.white70),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: Text('${d.width} × ${d.height}',
+                      style: TextStyle(color: context.muted)),
+                ),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 38)),
+                  onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                        content: Text(
+                            'Connect from your phone to view this display.')),
+                  ),
+                  child: const Text('View'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _desktopLayout(BuildContext context, List<NearbyDevice> devices) {
+    // Design 1: devices column, Your screens with display previews side
+    // by side, badges top-right fully inside, QR card below.
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
-          width: 300,
-          padding: const EdgeInsets.fromLTRB(20, 18, 16, 18),
+          width: 252,
+          padding: const EdgeInsets.fromLTRB(20, 22, 16, 18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const AppHeader(),
-              const SizedBox(height: 26),
               Text('DEVICES',
                   style: TextStyle(
                       color: context.muted,
                       fontSize: 12,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 1.2)),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Expanded(
                 child: devices.isEmpty
-                    ? Text(
-                        'No devices found yet. Open the app on your phone '
-                        'on the same network.',
-                        style: TextStyle(color: context.muted))
+                    ? Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).cardTheme.color,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: context.border),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.wifi_find,
+                                size: 30, color: context.muted),
+                            const SizedBox(height: 10),
+                            const Text('No devices found yet',
+                                style:
+                                    TextStyle(fontWeight: FontWeight.w700)),
+                            const SizedBox(height: 5),
+                            Text(
+                              'Open the app on your phone on the same '
+                              'network and it will appear here by name.',
+                              style: TextStyle(
+                                  color: context.muted, fontSize: 13),
+                            ),
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                const GreenDot(),
+                                const SizedBox(width: 7),
+                                Expanded(
+                                  child: Text('Connected • Same network',
+                                      style: TextStyle(
+                                          color: context.muted,
+                                          fontSize: 12.5)),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      )
                     : ListView(
                         children: devices
                             .map((d) => Padding(
@@ -357,147 +540,181 @@ class _HomeScreenState extends State<HomeScreen> {
                             .toList(),
                       ),
               ),
-              const Divider(),
-              const SizedBox(height: 10),
-              Text('Runs in background — quit from '
-                  '${s.store.platform == 'macos' ? 'menu bar' : 'tray'}',
-                  style: TextStyle(color: context.muted, fontSize: 12.5)),
             ],
           ),
         ),
         VerticalDivider(width: 1, color: context.border),
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(26, 22, 26, 24),
-            children: [
-              const Text('Your screens',
-                  style:
-                      TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 4),
-              Text(
-                'Connect from your phone to see and control this computer, '
-                'or tap a device on the left to view it here.',
-                style: TextStyle(color: context.muted),
-              ),
-              const SizedBox(height: 18),
-              _statusBanner(context),
-              if (s.session.statusMessage != null) const SizedBox(height: 14),
-              FutureBuilder(
-                future: s.native.getDisplays(),
-                builder: (context, snap) {
-                  final displays = snap.data ?? [];
-                  if (displays.isEmpty) return const SizedBox.shrink();
-                  return Wrap(
-                    spacing: 14,
-                    runSpacing: 14,
-                    children: displays
-                        .map((d) => Container(
-                              width: 300,
-                              padding: const EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                color: Theme.of(context).cardTheme.color,
-                                borderRadius: BorderRadius.circular(18),
-                                border: Border.all(color: context.border),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      const Icon(Icons.monitor,
-                                          color: NexaColors.primary),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                          child: Text(d.name,
-                                              style: const TextStyle(
-                                                  fontWeight:
-                                                      FontWeight.w700))),
-                                      if (s.session.isHosting) ...[
-                                        const GreenDot(),
-                                        const SizedBox(width: 5),
-                                        const Text('Live',
-                                            style: TextStyle(
-                                                color: NexaColors.green,
-                                                fontWeight: FontWeight.w700)),
-                                      ],
-                                    ],
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1120),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(26, 26, 26, 28),
+                children: [
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 16,
+                    runSpacing: 12,
+                    children: [
+                      const Text('Your screens',
+                          style: TextStyle(
+                              fontSize: 26, fontWeight: FontWeight.w800)),
+                      _badges(context),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Connect from your phone to see and control this '
+                    'computer, or tap a device on the left to view it here.',
+                    style: TextStyle(color: context.muted),
+                  ),
+                  const SizedBox(height: 20),
+                  _statusBanner(context),
+                  if (s.session.statusMessage != null)
+                    const SizedBox(height: 14),
+                  FutureBuilder(
+                    future: s.native.getDisplays(),
+                    builder: (context, snap) {
+                      final displays = snap.data ?? [];
+                      if (displays.isEmpty) {
+                        return const SizedBox.shrink();
+                      }
+                      return LayoutBuilder(
+                        builder: (context, constraints) {
+                          if (constraints.maxWidth < 620 ||
+                              displays.length == 1) {
+                            return Column(
+                              children: [
+                                for (var i = 0; i < displays.length; i++)
+                                  Padding(
+                                    padding: EdgeInsets.only(
+                                        bottom:
+                                            i == displays.length - 1 ? 0 : 14),
+                                    child:
+                                        _displayCard(context, displays[i], i),
                                   ),
-                                  const SizedBox(height: 8),
-                                  Text('${d.width} × ${d.height}'
-                                      '${d.primary ? ' • Main display' : ''}',
-                                      style: TextStyle(color: context.muted)),
-                                ],
+                              ],
+                            );
+                          }
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              for (var i = 0; i < displays.length; i++) ...[
+                                if (i > 0) const SizedBox(width: 14),
+                                Expanded(
+                                    child: _displayCard(
+                                        context, displays[i], i)),
+                              ],
+                            ],
+                          );
+                        },
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 18),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final qr = Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (_qrPayload.isNotEmpty)
+                                Container(
+                                  color: Colors.white,
+                                  padding: const EdgeInsets.all(8),
+                                  child: QrImageView(
+                                      data: _qrPayload, size: 124),
+                                ),
+                              const SizedBox(width: 18),
+                              Flexible(
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Text('Scan to connect',
+                                        style: TextStyle(
+                                            fontSize: 18,
+                                            fontWeight: FontWeight.w800)),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      'Open Nexa Screen Share on your '
+                                      'phone and scan this code. '
+                                      'It connects directly.',
+                                      style:
+                                          TextStyle(color: context.muted),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ))
-                        .toList(),
-                  );
-                },
-              ),
-              const SizedBox(height: 20),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final qrCard = ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 460),
-                    child: Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(18),
-                        child: Row(
-                          children: [
-                            if (_qrPayload.isNotEmpty)
-                              Container(
-                                color: Colors.white,
-                                padding: const EdgeInsets.all(8),
-                                child: QrImageView(
-                                    data: _qrPayload, size: 132),
-                              ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.start,
+                            ],
+                          );
+                          final ready = Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Text('Scan to connect',
+                                  const GreenDot(),
+                                  const SizedBox(width: 8),
+                                  const Text('Ready to connect',
                                       style: TextStyle(
-                                          fontSize: 17,
-                                          fontWeight: FontWeight.w800)),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    'Open Nexa Screen Share on your phone '
-                                    'and scan this code. It connects directly.',
-                                    style:
-                                        TextStyle(color: context.muted),
-                                  ),
+                                          fontWeight: FontWeight.w700)),
                                 ],
                               ),
-                            ),
-                          ],
-                        ),
+                              const SizedBox(height: 5),
+                              Text('Waiting for a phone on this network…',
+                                  style: TextStyle(
+                                      color: context.muted, fontSize: 13)),
+                              const SizedBox(height: 14),
+                              FilledButton.icon(
+                                style: FilledButton.styleFrom(
+                                    minimumSize: const Size(0, 46)),
+                                onPressed: _qrPayload.isEmpty
+                                    ? null
+                                    : () async {
+                                        await Clipboard.setData(
+                                            ClipboardData(text: _qrPayload));
+                                        if (context.mounted) {
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(const SnackBar(
+                                                  content: Text(
+                                                      'Connect code copied.')));
+                                        }
+                                      },
+                                icon: const Icon(Icons.link, size: 19),
+                                label: const Text('Copy link'),
+                              ),
+                            ],
+                          );
+                          if (constraints.maxWidth < 720) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                qr,
+                                const SizedBox(height: 18),
+                                ready,
+                              ],
+                            );
+                          }
+                          return Row(
+                            children: [
+                              Expanded(child: qr),
+                              const SizedBox(width: 24),
+                              ready,
+                            ],
+                          );
+                        },
                       ),
                     ),
-                  );
-                  // Narrow window: badges wrap below the QR card instead
-                  // of being clipped at the right edge.
-                  if (constraints.maxWidth < 780) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        qrCard,
-                        const SizedBox(height: 16),
-                        _badges(context),
-                      ],
-                    );
-                  }
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      qrCard,
-                      const SizedBox(width: 16),
-                      Expanded(child: _badges(context)),
-                    ],
-                  );
-                },
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ],

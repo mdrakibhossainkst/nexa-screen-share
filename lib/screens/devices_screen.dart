@@ -56,9 +56,14 @@ class DevicesScreen extends StatelessWidget {
                             children: [
                               const GreenDot(),
                               const SizedBox(width: 6),
-                              Text(s.store.isTrusted(d.deviceId)
-                                  ? 'Trusted • Auto connect'
-                                  : d.platformLabel),
+                              Expanded(
+                                child: Text(
+                                  s.store.isTrusted(d.deviceId)
+                                      ? 'Trusted • Auto connect'
+                                      : d.platformLabel,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
                             ],
                           ),
                           trailing: FilledButton(

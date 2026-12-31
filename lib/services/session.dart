@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'crypto.dart';
 import 'discovery.dart';
 import 'models.dart';
 import 'native_bridge.dart';
@@ -61,6 +62,11 @@ class SessionManager extends ChangeNotifier {
   String _qrToken = '';
   DateTime _qrExpiry = DateTime.fromMillisecondsSinceEpoch(0);
   String _lastClipboard = '';
+  String _peerPublicKey = '';
+  dynamic _pendingEphemeral;
+  List<int> _pendingNonce = const [];
+  String? _expectedFingerprint;
+  final Map<String, List<DateTime>> _attempts = {};
   bool _userDisconnected = false;
   NearbyDevice? _lastTarget;
   String? _lastQrPayload;
@@ -86,7 +92,7 @@ class SessionManager extends ChangeNotifier {
     final ip = await DiscoveryService(store).localIp() ?? '';
     return 'nexa://connect?ip=$ip&port=$sessionPort&token=$qrToken'
         '&id=${store.deviceId}&name=${Uri.encodeComponent(store.deviceName)}'
-        '&platform=${store.platform}';
+        '&platform=${store.platform}&fp=${store.identityFingerprint}';
   }
 
   Future<void> startServer() async {
@@ -102,13 +108,25 @@ class SessionManager extends ChangeNotifier {
   }
 
   // ---------------------------------------------------------------- host side
+  bool _rateLimited(String ip) {
+    final now = DateTime.now();
+    final list = _attempts.putIfAbsent(ip, () => [])
+      ..removeWhere((t) => now.difference(t).inMinutes >= 1)
+      ..add(now);
+    return list.length > 8; // repeated guessing gets cut off
+  }
+
   void _onIncomingSocket(Socket socket) {
-    if (isActive) {
+    if (isActive || _rateLimited(socket.remoteAddress.address)) {
       socket.destroy();
       return;
     }
     final conn = WireConnection(socket);
     var handled = false;
+    // A connection that never completes the signed hello is dropped.
+    Timer(const Duration(seconds: 20), () {
+      if (_conn != conn) conn.close();
+    });
     conn.messages.listen((msg) async {
       if (!handled && msg.type == Msg.hello) {
         handled = true;
@@ -121,29 +139,97 @@ class SessionManager extends ChangeNotifier {
     });
   }
 
+  Future<Map<String, dynamic>> _myHello(
+      dynamic ephemeral, List<int> nonce) async {
+    final ephPub = await NexaCrypto.ephemeralPublicKey(ephemeral);
+    final sig = await NexaCrypto.sign(
+      store.identity!,
+      NexaCrypto.transcript(
+          deviceId: store.deviceId,
+          ephemeralPublicKey: ephPub,
+          nonce: nonce),
+    );
+    return {
+      'deviceId': store.deviceId,
+      'name': store.deviceName,
+      'platform': store.platform,
+      'version': appVersion,
+      'identity': store.identityPublicKey,
+      'ephemeral': NexaCrypto.b64(ephPub),
+      'nonce': NexaCrypto.b64(nonce),
+      'signature': NexaCrypto.b64(sig),
+    };
+  }
+
+  Future<bool> _verifyHello(Map<String, dynamic> hello) async {
+    try {
+      final identity = NexaCrypto.unb64('${hello['identity']}');
+      final eph = NexaCrypto.unb64('${hello['ephemeral']}');
+      final nonce = NexaCrypto.unb64('${hello['nonce']}');
+      final sig = NexaCrypto.unb64('${hello['signature']}');
+      if (identity.length != 32 || eph.length != 32 || nonce.length < 16) {
+        return false;
+      }
+      return await NexaCrypto.verify(
+        publicKey: identity,
+        message: NexaCrypto.transcript(
+            deviceId: '${hello['deviceId']}',
+            ephemeralPublicKey: eph,
+            nonce: nonce),
+        signature: sig,
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _handleHello(
       WireConnection conn, Map<String, dynamic> hello) async {
     final peerId = '${hello['deviceId']}';
     final peerName = '${hello['name']}';
     final peerPlatform = '${hello['platform']}';
+    final peerIdentity = '${hello['identity'] ?? ''}';
     final qr = hello['qrToken'] as String?;
-    final auth = hello['authToken'] as String?;
+
+    // The peer must prove it holds the private key for the identity it
+    // claims. Anything else is dropped without an Accept prompt.
+    if (store.identity == null || !await _verifyHello(hello)) {
+      conn.close();
+      return;
+    }
+
+    // Answer with our own signed hello, then switch the whole session to
+    // authenticated encryption before any screen data moves.
+    final ephemeral = await NexaCrypto.newEphemeral();
+    final myNonce = NexaCrypto.randomBytes(24);
+    conn.sendJson(Msg.hello, await _myHello(ephemeral, myNonce));
+    await conn.flush();
+    final keys = await NexaCrypto.sessionKeys(
+      ephemeral: ephemeral,
+      peerEphemeralPublicKey: NexaCrypto.unb64('${hello['ephemeral']}'),
+      clientNonce: NexaCrypto.unb64('${hello['nonce']}'),
+      serverNonce: myNonce,
+      isClient: false,
+    );
+    conn.enableEncryption(
+        sendKey: keys.send, receiveKey: keys.receive, isClient: false);
 
     bool authorized = false;
-    String? issuedToken;
-    if (qr != null && qr.isNotEmpty && qr == _qrToken &&
+    final trusted = store.trustedById(peerId);
+    if (trusted != null &&
+        trusted.publicKey.isNotEmpty &&
+        trusted.publicKey == peerIdentity) {
+      authorized = true; // trusted identity proven: no Accept again
+    } else if (qr != null &&
+        qr.isNotEmpty &&
+        qr == _qrToken &&
         DateTime.now().isBefore(_qrExpiry)) {
       authorized = true; // QR scan: direct connect, no Accept
       _qrExpiry = DateTime.fromMillisecondsSinceEpoch(0); // one-time
-    } else if (auth != null && auth.isNotEmpty) {
-      final t = store.trustedById(peerId);
-      if (t != null && t.tokenHash == hashToken(auth)) {
-        authorized = true; // trusted: no Accept from second time
-      }
     }
 
     if (!authorized) {
-      // First time: ask the owner on this device.
+      // First time (or a changed identity): ask the owner on this device.
       conn.sendJson(Msg.pairRequest, {'name': store.deviceName});
       final req = IncomingRequest(peerId, peerName, peerPlatform);
       incomingRequest = req;
@@ -161,26 +247,26 @@ class SessionManager extends ChangeNotifier {
       authorized = true;
     }
 
-    // Issue/refresh a trusted token for next time.
-    issuedToken = randomToken();
+    // Remember the proven identity for next time.
     await store.addTrusted(TrustedDevice(
       deviceId: peerId,
       name: peerName,
       platform: peerPlatform,
-      tokenHash: hashToken(issuedToken),
+      tokenHash: '',
+      publicKey: peerIdentity,
     ));
 
     _conn = conn;
     peerDeviceId = peerId;
     this.peerName = peerName;
     this.peerPlatform = peerPlatform;
+    _peerPublicKey = peerIdentity;
     state = SessionState.hosting;
     _userDisconnected = false;
     notifyListeners();
 
     final displays = await native.getDisplays();
     conn.sendJson(Msg.authOk, {
-      'token': issuedToken,
       'name': store.deviceName,
       'platform': store.platform,
       'displays': displays.map((d) => d.toJson()).toList(),
@@ -227,12 +313,14 @@ class SessionManager extends ChangeNotifier {
       uri.queryParameters['name'] ?? 'Device',
       uri.queryParameters['platform'] ?? '',
       qrToken: uri.queryParameters['token'],
+      expectedFingerprint: uri.queryParameters['fp'],
     );
   }
 
   Future<void> _connect(String ip, int port, String deviceId, String name,
       String platform,
-      {String? qrToken}) async {
+      {String? qrToken, String? expectedFingerprint}) async {
+    _expectedFingerprint = expectedFingerprint;
     if (isActive) await disconnect();
     state = SessionState.connecting;
     peerName = name;
@@ -252,22 +340,55 @@ class SessionManager extends ChangeNotifier {
         onDone: () => _onConnectionLost(),
         onError: (_) => _onConnectionLost(),
       );
-      conn.sendJson(Msg.hello, {
-        'deviceId': store.deviceId,
-        'name': store.deviceName,
-        'platform': store.platform,
-        'version': appVersion,
-        'mode': 'view',
-        if (qrToken != null) 'qrToken': qrToken,
-        if (store.myTokens[deviceId] != null)
-          'authToken': store.myTokens[deviceId],
-      });
+      final ephemeral = await NexaCrypto.newEphemeral();
+      final myNonce = NexaCrypto.randomBytes(24);
+      _pendingEphemeral = ephemeral;
+      _pendingNonce = myNonce;
+      final hello = await _myHello(ephemeral, myNonce);
+      hello['mode'] = 'view';
+      if (qrToken != null) hello['qrToken'] = qrToken;
+      conn.sendJson(Msg.hello, hello);
     } catch (e) {
       state = SessionState.idle;
       statusMessage = 'Could not connect. Check both devices are on the '
           'same network and the app is open on the other device.';
       notifyListeners();
     }
+  }
+
+  Future<void> _handleServerHello(Map<String, dynamic> hello) async {
+    final conn = _conn;
+    if (conn == null || _pendingEphemeral == null) return;
+    final peerIdentity = '${hello['identity'] ?? ''}';
+    // QR codes carry the host identity fingerprint: the answering device
+    // must be that exact device, and must prove its key.
+    final fpOk = _expectedFingerprint == null ||
+        _expectedFingerprint!.isEmpty ||
+        NexaCrypto.fingerprint(NexaCrypto.unb64(peerIdentity)) ==
+            _expectedFingerprint;
+    final trusted = peerDeviceId == null
+        ? null
+        : store.trustedById(peerDeviceId!);
+    final trustedOk = trusted == null ||
+        trusted.publicKey.isEmpty ||
+        trusted.publicKey == peerIdentity;
+    if (!fpOk || !trustedOk || !await _verifyHello(hello)) {
+      statusMessage = 'The other device could not prove its identity. '
+          'Connection stopped for safety.';
+      _userDisconnected = true;
+      _teardown(remoteClosed: true);
+      return;
+    }
+    _peerPublicKey = peerIdentity;
+    final keys = await NexaCrypto.sessionKeys(
+      ephemeral: _pendingEphemeral,
+      peerEphemeralPublicKey: NexaCrypto.unb64('${hello['ephemeral']}'),
+      clientNonce: _pendingNonce,
+      serverNonce: NexaCrypto.unb64('${hello['nonce']}'),
+      isClient: true,
+    );
+    conn.enableEncryption(
+        sendKey: keys.send, receiveKey: keys.receive, isClient: true);
   }
 
   void _onConnectionLost() {
@@ -329,6 +450,10 @@ class SessionManager extends ChangeNotifier {
 
   // ------------------------------------------------------------ message pump
   void _onSessionMessage(WireMessage msg, {required bool hosting}) {
+    if (!hosting && msg.type == Msg.hello) {
+      _handleServerHello(msg.json);
+      return;
+    }
     switch (msg.type) {
       case Msg.pairRequest:
         state = SessionState.waitingAccept;
@@ -342,14 +467,13 @@ class SessionManager extends ChangeNotifier {
         break;
       case Msg.authOk:
         final j = msg.json;
-        final token = j['token'] as String?;
-        if (token != null && peerDeviceId != null) {
-          store.setMyToken(peerDeviceId!, token);
+        if (peerDeviceId != null && _peerPublicKey.isNotEmpty) {
           store.addTrusted(TrustedDevice(
             deviceId: peerDeviceId!,
             name: peerName ?? 'Device',
             platform: peerPlatform ?? '',
-            tokenHash: hashToken(token),
+            tokenHash: '',
+            publicKey: _peerPublicKey,
           ));
         }
         remoteDisplays = ((j['displays'] as List?) ?? [])

@@ -27,9 +27,15 @@ Future<void> main() async {
 
   if (services.store.isDesktop) {
     await windowManager.ensureInitialized();
-    const options = WindowOptions(
-      size: Size(1180, 760),
-      minimumSize: Size(880, 560),
+    // Fit the window inside the actual screen so nothing (including the
+    // left navigation) is ever clipped on smaller displays.
+    final view = WidgetsBinding.instance.platformDispatcher.views.first;
+    final screen = view.physicalSize / view.devicePixelRatio;
+    final fitWidth = screen.width - 40 < 1180 ? screen.width - 40 : 1180.0;
+    final fitHeight = screen.height - 60 < 760 ? screen.height - 60 : 760.0;
+    final options = WindowOptions(
+      size: Size(fitWidth, fitHeight),
+      minimumSize: const Size(880, 560),
       center: true,
       title: 'Nexa Screen Share',
     );
@@ -231,193 +237,72 @@ class _AppShellState extends State<AppShell>
   void initState() {
     super.initState();
     if (services.store.isDesktop) {
-      windowManager.addListener(this);
-      trayManager.addListener(this);
-      _setupTray();
-    }
-    services.session.addListener(_onSession);
-    services.notices.addListener(_onNotices);
-    services.notices.onNotificationTap = _onNotificationTap;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await services.notices.init();
-      // Update check on open, like the other Nexa software.
-      final info = await services.update.check(silent: true);
-      services.update.startPeriodicChecks();
-      if (info != null && mounted) {
-        await services.notices.showLocal(
-          'Update available',
-          'Nexa Screen Share ${info.version} is ready. Tap to update.',
-          'update',
-        );
-        if (mounted) showUpdateDialog(context, services);
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    if (services.store.isDesktop) {
-      windowManager.removeListener(this);
-      trayManager.removeListener(this);
-    }
-    services.session.removeListener(_onSession);
-    services.notices.removeListener(_onNotices);
-    super.dispose();
-  }
-
-  Future<void> _setupTray() async {
-    try {
-      await trayManager.setIcon(
-        Platform.isWindows ? 'assets/tray.ico' : 'assets/logo.png',
-      );
-      await trayManager.setToolTip('Nexa Screen Share');
-      await trayManager.setContextMenu(Menu(items: [
-        MenuItem(key: 'open', label: 'Open Nexa Screen Share'),
-        MenuItem.separator(),
-        MenuItem(key: 'quit', label: 'Quit'),
-      ]));
-    } catch (_) {}
-  }
-
-  @override
-  void onWindowClose() async {
-    // Keep running in the background; only the tray/menu bar icon quits.
-    await windowManager.hide();
-  }
-
-  @override
-  void onTrayIconMouseDown() async {
-    await windowManager.show();
-    await windowManager.focus();
-  }
-
-  @override
-  void onTrayIconRightMouseDown() {
-    trayManager.popUpContextMenu();
-  }
-
-  @override
-  void onTrayMenuItemClick(MenuItem menuItem) async {
-    if (menuItem.key == 'open') {
-      await windowManager.show();
-      await windowManager.focus();
-    } else if (menuItem.key == 'quit') {
-      await services.native.setAllowQuit(true);
-      await windowManager.setPreventClose(false);
-      await trayManager.destroy();
-      exit(0);
-    }
-  }
-
-  void _onNotificationTap(String payload) {
-    if (!mounted) return;
-    if (payload == 'update' && services.update.available != null) {
-      showUpdateDialog(context, services);
-    }
-  }
-
-  void _onNotices() {
-    final notice = services.notices.takePending();
-    if (notice == null || !mounted) return;
-    // Admin / report-resolved notice: shown once, then never again.
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Row(
-          children: [
-            const AppLogo(size: 36),
-            const SizedBox(width: 10),
-            Expanded(child: Text(notice.title)),
-          ],
-        ),
-        content: Text(notice.body),
-        actions: [
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(0, 46)),
-            onPressed: () => Navigator.pop(context),
-            child: const Text('OK'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _onSession() {
-    final req = services.session.incomingRequest;
-    if (req != null && !_acceptDialogOpen && mounted) {
-      _acceptDialogOpen = true;
-      if (services.store.isDesktop) {
-        windowManager.show();
-        windowManager.focus();
-      }
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => AlertDialog(
-          title: const Row(
-            children: [
-              AppLogo(size: 40),
-              SizedBox(width: 12),
-              Expanded(child: Text('Connect request')),
-            ],
-          ),
-          content: Text(
-            '${req.name} wants to see and control this '
-            '${services.store.isDesktop ? 'computer' : 'phone'}.\n\n'
-            'This is asked only the first time. After you accept, '
-            'this device will connect directly.',
-          ),
-          actions: [
-            OutlinedButton(
-              onPressed: () {
-                services.session.answerIncoming(false);
-                Navigator.pop(context);
-              },
-              child: const Text('Decline'),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 50)),
-              onPressed: () {
-                services.session.answerIncoming(true);
-                Navigator.pop(context);
-              },
-              child: const Text('Accept'),
-            ),
-          ],
-        ),
-      ).then((_) => _acceptDialogOpen = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final pages = [
-      HomeScreen(services: services),
-      DevicesScreen(services: services),
-      SettingsScreen(services: services),
-    ];
-    if (services.store.isDesktop) {
+      const labels = ['Home', 'Devices', 'Settings'];
+      const icons = [Icons.home_outlined, Icons.devices_outlined, Icons.settings_outlined];
+      const selectedIcons = [Icons.home, Icons.devices, Icons.settings];
       return Scaffold(
         body: Row(
           children: [
-            NavigationRail(
-              selectedIndex: _index,
-              onDestinationSelected: (i) => setState(() => _index = i),
-              labelType: NavigationRailLabelType.all,
-              destinations: const [
-                NavigationRailDestination(
-                    icon: Icon(Icons.home_outlined),
-                    selectedIcon: Icon(Icons.home),
-                    label: Text('Home')),
-                NavigationRailDestination(
-                    icon: Icon(Icons.devices_outlined),
-                    selectedIcon: Icon(Icons.devices),
-                    label: Text('Devices')),
-                NavigationRailDestination(
-                    icon: Icon(Icons.settings_outlined),
-                    selectedIcon: Icon(Icons.settings),
-                    label: Text('Settings')),
-              ],
+            Container(
+              width: 232,
+              padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const AppHeader(),
+                  const SizedBox(height: 26),
+                  for (var i = 0; i < labels.length; i++)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Material(
+                        color: _index == i
+                            ? NexaColors.primary
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(12),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: () => setState(() => _index = i),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 11),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  _index == i ? selectedIcons[i] : icons[i],
+                                  size: 20,
+                                  color: _index == i
+                                      ? Colors.white
+                                      : context.muted,
+                                ),
+                                const SizedBox(width: 12),
+                                Text(
+                                  labels[i],
+                                  style: TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: _index == i
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: _index == i
+                                        ? Colors.white
+                                        : context.muted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  const Spacer(),
+                  const Divider(),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Runs in background — quit from '
+                    '${services.store.platform == 'macos' ? 'menu bar' : 'tray'}',
+                    style: TextStyle(color: context.muted, fontSize: 12.5),
+                  ),
+                ],
+              ),
             ),
             VerticalDivider(width: 1, color: context.border),
             Expanded(child: IndexedStack(index: _index, children: pages)),

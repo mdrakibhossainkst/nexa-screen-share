@@ -6,6 +6,9 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:cryptography/cryptography.dart';
+
+import 'crypto.dart';
 import 'models.dart';
 
 String randomToken() {
@@ -20,6 +23,14 @@ class AppStore extends ChangeNotifier {
 
   String deviceId = '';
   String deviceName = '';
+
+  /// Long-term Ed25519 identity. The seed never leaves this device.
+  SimpleKeyPair? identity;
+  String identityPublicKey = ''; // base64
+  String get identityFingerprint =>
+      identityPublicKey.isEmpty
+          ? ''
+          : NexaCrypto.fingerprint(NexaCrypto.unb64(identityPublicKey));
   ThemeMode themeMode = ThemeMode.dark; // default dark, auto when system chosen
   bool themeChosenByUser = false;
   QualityMode quality = QualityMode.original;
@@ -49,6 +60,14 @@ class AppStore extends ChangeNotifier {
       await _prefs.setString('deviceId', deviceId);
     }
     deviceName = _prefs.getString('deviceName') ?? fallbackName;
+    var seed = _prefs.getString('identitySeed') ?? '';
+    if (seed.isEmpty) {
+      seed = NexaCrypto.b64(NexaCrypto.randomBytes(32));
+      await _prefs.setString('identitySeed', seed);
+    }
+    identity = await NexaCrypto.identityFromSeed(NexaCrypto.unb64(seed));
+    identityPublicKey =
+        NexaCrypto.b64(await NexaCrypto.identityPublicKey(identity!));
     final theme = _prefs.getString('themeMode');
     themeChosenByUser = theme != null;
     themeMode = switch (theme) {

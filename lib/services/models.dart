@@ -69,23 +69,30 @@ class TrustedDevice {
   final String name;
   final String platform;
   final String tokenHash;
+
+  /// Ed25519 identity public key (base64). A trusted device must prove it
+  /// holds the matching private key; claiming the id is not enough.
+  final String publicKey;
   const TrustedDevice({
     required this.deviceId,
     required this.name,
     required this.platform,
     required this.tokenHash,
+    this.publicKey = '',
   });
   Map<String, dynamic> toJson() => {
         'deviceId': deviceId,
         'name': name,
         'platform': platform,
         'tokenHash': tokenHash,
+        'publicKey': publicKey,
       };
   factory TrustedDevice.fromJson(Map<String, dynamic> j) => TrustedDevice(
         deviceId: '${j['deviceId']}',
         name: '${j['name']}',
         platform: '${j['platform']}',
         tokenHash: '${j['tokenHash']}',
+        publicKey: '${j['publicKey'] ?? ''}',
       );
 }
 
