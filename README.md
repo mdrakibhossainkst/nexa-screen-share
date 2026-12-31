@@ -40,6 +40,20 @@ Making everyday work easier.
 
 No account, no login, nothing leaves your own network in this version.
 
+## Download
+
+**Latest version: 0.1.2** — https://github.com/mdrakibhossainkst/nexa-screen-share/releases/latest
+
+- Android: `Nexa-Screen-Share-0.1.2.apk`
+- Windows: `Nexa-Screen-Share-0.1.2-Setup.exe` (or the `.zip`)
+- Mac (Universal, Intel + Apple silicon): `Nexa-Screen-Share-0.1.2-Mac-Universal.dmg`
+
+Or download from the website: https://nexascreenshare.pages.dev/
+
+New in 0.1.2: the Mac app opens on older Macs too, Android updates install
+directly over the previous version (uninstall 0.1.0/0.1.1 once, then install
+0.1.2), and opening the app shows the update popup with a notification.
+
 ## Screenshots
 
 <p>
