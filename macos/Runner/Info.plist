@@ -30,6 +30,13 @@
 	<string>NSApplication</string>
 	<key>CFBundleDisplayName</key>
 	<string>Nexa Screen Share</string>
+	<!-- Impeller (default on macOS since Flutter 3.47) hangs/crashes at
+	     startup on legacy Intel GPUs (e.g. HD Graphics 4000 on Ventura,
+	     which only runs there via OCLP legacy Metal patches). Skia's
+	     Metal backend works on those machines, so opt out explicitly.
+	     Do not remove until Impeller is proven on HD 4000 + Ventura. -->
+	<key>FLTEnableImpeller</key>
+	<false/>
 	<key>NSScreenCaptureUsageDescription</key>
 	<string>Nexa Screen Share needs to capture your screen so the device you connect can see it.</string>
 	<key>NSLocalNetworkUsageDescription</key>
