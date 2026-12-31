@@ -25,6 +25,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   String _qrPayload = '';
   Timer? _qrRefresh;
+  final ScrollController _mobileScroll = ScrollController();
 
   AppServices get s => widget.services;
 
@@ -40,6 +41,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     _qrRefresh?.cancel();
+    _mobileScroll.dispose();
     s.session.removeListener(_onSession);
     super.dispose();
   }
@@ -256,9 +258,13 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _mobileLayout(BuildContext context, List<NearbyDevice> devices) {
     // Design 2 "Dual Actions": two action tiles on top, compact
     // nearby-device list below, badges fully inside.
-    return ListView(
+    return SingleChildScrollView(
+      controller: _mobileScroll,
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
-      children: [
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
         AppHeader(
           trailing: IconButton(
             style: IconButton.styleFrom(
@@ -388,7 +394,8 @@ class _HomeScreenState extends State<HomeScreen> {
               )),
         const SizedBox(height: 14),
         _badges(context),
-      ],
+        ],
+      ),
     );
   }
 
@@ -721,8 +728,9 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _showMyQr(BuildContext context) {
-    _refreshQr();
+  Future<void> _showMyQr(BuildContext context) async {
+    await _refreshQr();
+    if (!context.mounted) return;
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -735,6 +743,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 color: Colors.white,
                 padding: const EdgeInsets.all(10),
                 child: QrImageView(data: _qrPayload, size: 220),
+              )
+            else
+              const SizedBox(
+                width: 220,
+                height: 220,
+                child: Center(child: CircularProgressIndicator()),
               ),
             const SizedBox(height: 14),
             Text(
