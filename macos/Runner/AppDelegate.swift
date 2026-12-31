@@ -5,8 +5,14 @@ import FlutterMacOS
 class AppDelegate: FlutterAppDelegate {
 
   override func applicationDidFinishLaunching(_ notification: Notification) {
+    NexaScreenSharePlugin.launchBreadcrumb("applicationDidFinishLaunching")
     super.applicationDidFinishLaunching(notification)
     NexaScreenSharePlugin.installMenuBarIcon()
+    // Never rely only on Dart/window_manager to reveal the window: if the
+    // engine or Dart startup stalls on an old Mac, a visible window (even
+    // blank) proves the process launched instead of looking dead in Dock.
+    NexaScreenSharePlugin.showMainWindow()
+    NexaScreenSharePlugin.launchBreadcrumb("window shown, menu bar installed")
   }
 
   override func applicationShouldTerminate(
