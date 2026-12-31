@@ -21,6 +21,7 @@
 #define _WIN32_WINNT 0x0A00  // Windows 10
 #endif
 
+#include <initguid.h>
 #include "native_bridge.h"
 
 #include <windows.h>
@@ -28,7 +29,6 @@
 #include <ocidl.h>
 #include <oleauto.h>
 
-#include <initguid.h>
 #include <audioclient.h>
 #include <avrt.h>
 #include <d3d11.h>
