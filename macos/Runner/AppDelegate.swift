@@ -4,6 +4,15 @@ import FlutterMacOS
 @main
 class AppDelegate: FlutterAppDelegate {
 
+  override func applicationWillFinishLaunching(_ notification: Notification) {
+    // FlutterAppDelegate.applicationDidFinishLaunching does not return
+    // promptly on current Flutter (CI proof: breadcrumb after super never
+    // arrived even though the window/home rendered), so record the launch
+    // milestone here, before super can stall it.
+    NexaScreenSharePlugin.launchBreadcrumb("window shown")
+    super.applicationWillFinishLaunching(notification)
+  }
+
   override func applicationDidFinishLaunching(_ notification: Notification) {
     NexaScreenSharePlugin.launchBreadcrumb("applicationDidFinishLaunching")
     super.applicationDidFinishLaunching(notification)
