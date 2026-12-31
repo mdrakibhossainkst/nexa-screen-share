@@ -3,6 +3,7 @@ import FlutterMacOS
 
 class MainFlutterWindow: NSWindow {
   override func awakeFromNib() {
+    NexaScreenSharePlugin.launchBreadcrumb("MainFlutterWindow.awakeFromNib")
     let flutterViewController = FlutterViewController()
     self.contentViewController = flutterViewController
     // Always open fully on screen and centred, so the left navigation
