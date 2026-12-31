@@ -36,7 +36,8 @@ Get the latest version from the
 [GitHub Releases](https://github.com/mdrakibhossainkst/nexa-screen-share/releases):
 
 - Android — `Nexa-Screen-Share-<version>.apk`
-- Windows — `Nexa-Screen-Share-<version>-Setup.msi`
+- Windows — `Nexa-Screen-Share-<version>-Windows-x64.msi` (installer) or
+  `Nexa-Screen-Share-<version>-Windows-x64.exe` (portable)
 - Mac — `Nexa-Screen-Share-<version>-Mac-Universal.dmg`
 
 ## Report a problem

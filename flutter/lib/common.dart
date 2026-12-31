@@ -374,8 +374,8 @@ class MyTheme {
     useMaterial3: false,
     brightness: Brightness.light,
     hoverColor: Color.fromARGB(255, 224, 224, 224),
-    scaffoldBackgroundColor: Colors.white,
-    dialogBackgroundColor: Colors.white,
+    scaffoldBackgroundColor: Color(0xFFF5F8FF),
+    dialogBackgroundColor: Color(0xFFF5F8FF),
     appBarTheme: AppBarTheme(
       shadowColor: Colors.transparent,
     ),
@@ -452,7 +452,7 @@ class MyTheme {
         style:
             MenuStyle(backgroundColor: MaterialStatePropertyAll(Colors.white))),
     colorScheme: ColorScheme.light(
-        primary: Colors.blue, secondary: accent, background: grayBg),
+        primary: accent, secondary: accent, background: Color(0xFFF5F8FF)),
     popupMenuTheme: PopupMenuThemeData(
         color: Colors.white,
         shape: RoundedRectangleBorder(
@@ -472,8 +472,8 @@ class MyTheme {
     useMaterial3: false,
     brightness: Brightness.dark,
     hoverColor: Color.fromARGB(255, 45, 46, 53),
-    scaffoldBackgroundColor: Color(0xFF18191E),
-    dialogBackgroundColor: Color(0xFF18191E),
+    scaffoldBackgroundColor: Color(0xFF0B1220),
+    dialogBackgroundColor: Color(0xFF0B1220),
     appBarTheme: AppBarTheme(
       shadowColor: Colors.transparent,
     ),
@@ -560,9 +560,9 @@ class MyTheme {
         style: MenuStyle(
             backgroundColor: MaterialStatePropertyAll(Color(0xFF121212)))),
     colorScheme: ColorScheme.dark(
-      primary: Colors.blue,
+      primary: accent,
       secondary: accent,
-      background: Color(0xFF24252B),
+      background: Color(0xFF0B1220),
     ),
     popupMenuTheme: PopupMenuThemeData(
         shape: RoundedRectangleBorder(
@@ -3934,8 +3934,30 @@ Widget buildNexaAboutBlock(BuildContext context, {String? version}) {
         ],
       ),
       const SizedBox(height: 8),
-      const Text('Making everyday work easier.'),
-      link('Nexa Software Hub', 'https://nexasoftwarehub.pages.dev/'),
+      Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Image.asset('assets/hub-logo.png',
+                width: 40,
+                height: 40,
+                fit: BoxFit.cover,
+                errorBuilder: (ctx, error, stackTrace) =>
+                    const SizedBox(width: 40, height: 40)),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                link('Nexa Software Hub',
+                    'https://nexasoftwarehub.pages.dev/'),
+                const Text('Making everyday work easier.'),
+              ],
+            ),
+          ),
+        ],
+      ),
       link('Report a problem', 'https://nexasoftwarehub.pages.dev/api/report'),
       link('Website', 'https://nexascreenshare.pages.dev/'),
       link('Privacy Statement', 'https://nexascreenshare.pages.dev/privacy'),

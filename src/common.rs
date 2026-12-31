@@ -1240,6 +1240,18 @@ pub fn get_app_name() -> String {
     hbb_common::config::APP_NAME.read().unwrap().clone()
 }
 
+/// User-facing display name (with spaces). The internal APP_NAME stays
+/// "NexaScreenShare" for config paths, the URI scheme and service names.
+#[inline]
+pub fn get_app_display_name() -> String {
+    let name = get_app_name();
+    if name == "NexaScreenShare" {
+        "Nexa Screen Share".to_owned()
+    } else {
+        name
+    }
+}
+
 #[inline]
 pub fn is_rustdesk() -> bool {
     hbb_common::config::APP_NAME.read().unwrap().eq("RustDesk")

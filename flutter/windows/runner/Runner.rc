@@ -92,9 +92,9 @@ BEGIN
             VALUE "CompanyName", "Nexa Software Hub" "\0"
             VALUE "FileDescription", "Nexa Screen Share" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "rustdesk" "\0"
+            VALUE "InternalName", "NexaScreenShare" "\0"
             VALUE "LegalCopyright", "Copyright © 2026 Md. Rakib Hossain, Nexa Software Hub. Based on RustDesk (AGPL-3.0)." "\0"
-            VALUE "OriginalFilename", "rustdesk.exe" "\0"
+            VALUE "OriginalFilename", "NexaScreenShare.exe" "\0"
             VALUE "ProductName", "Nexa Screen Share" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
