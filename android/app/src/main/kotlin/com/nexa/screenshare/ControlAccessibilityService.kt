@@ -229,7 +229,7 @@ class ControlAccessibilityService : AccessibilityService() {
                 val node = focusedEditableNode()
                 if (node != null &&
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-                    node.performAction(AccessibilityNodeInfo.ACTION_IME_ENTER)
+                    node.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
                 ) {
                     true
                 } else {
