@@ -1159,6 +1159,28 @@ extension NexaScreenSharePlugin {
 
 extension NexaScreenSharePlugin {
 
+    /// Append one line to ~/Library/Logs/NexaScreenShare/launch.log.
+    /// Launch diagnosis on old Macs: no log line at all means the process
+    /// died before our code ran (dyld/Gatekeeper); "awakeFromNib" without
+    /// "window shown" means the Flutter engine/Dart startup stalled.
+    public static func launchBreadcrumb(_ message: String) {
+        let os = ProcessInfo.processInfo.operatingSystemVersion
+        let line = "\(Date()) macOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion) \(message)\n"
+        NSLog("NexaScreenShare: %@", message)
+        let dir = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Logs/NexaScreenShare", isDirectory: true)
+        let file = dir.appendingPathComponent("launch.log")
+        try? FileManager.default.createDirectory(
+            at: dir, withIntermediateDirectories: true)
+        if let handle = try? FileHandle(forWritingTo: file) {
+            handle.seekToEndOfFile()
+            handle.write(Data(line.utf8))
+            try? handle.close()
+        } else {
+            try? Data(line.utf8).write(to: file)
+        }
+    }
+
     /// Installs the menu-bar icon with Open / Quit. Call once from
     /// AppDelegate.applicationDidFinishLaunching. Quit here is the ONLY
     /// normal way to really quit the app (see NOTES.md).
