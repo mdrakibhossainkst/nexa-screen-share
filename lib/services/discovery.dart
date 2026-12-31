@@ -34,7 +34,10 @@ class DiscoveryService extends ChangeNotifier {
           InternetAddress.anyIPv4, discoveryPort,
           reuseAddress: true, reusePort: true);
       _socket!.broadcastEnabled = true;
-      _socket!.listen(_onEvent);
+      // Socket errors (e.g. no route to host for broadcast on some
+      // networks) arrive asynchronously; without onError they become
+      // unhandled exceptions that can kill startup.
+      _socket!.listen(_onEvent, onError: (_) {});
     } catch (e) {
       debugPrint('discovery bind failed: $e');
     }
