@@ -28,6 +28,7 @@
 #include <ocidl.h>
 #include <oleauto.h>
 
+#include <initguid.h>
 #include <audioclient.h>
 #include <avrt.h>
 #include <d3d11.h>
