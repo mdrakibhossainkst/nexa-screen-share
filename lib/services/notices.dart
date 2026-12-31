@@ -37,10 +37,21 @@ class NoticeService extends ChangeNotifier {
     const android = AndroidInitializationSettings('@mipmap/ic_launcher');
     const darwin = DarwinInitializationSettings();
     const linux = LinuxInitializationSettings(defaultActionName: 'Open');
+    // Without Windows settings the plugin throws on Windows and every
+    // notification (update included) silently never appears there.
+    const windows = WindowsInitializationSettings(
+      appName: 'Nexa Screen Share',
+      appUserModelId: 'NexaSoftwareHub.NexaScreenShare',
+      guid: '65015f5d-3812-4f0e-8a07-7300dabce278',
+    );
     try {
       await _plugin.initialize(
         settings: const InitializationSettings(
-            android: android, iOS: darwin, macOS: darwin, linux: linux),
+            android: android,
+            iOS: darwin,
+            macOS: darwin,
+            linux: linux,
+            windows: windows),
         onDidReceiveNotificationResponse: (r) {
           if (r.payload != null) onNotificationTap?.call(r.payload!);
         },
@@ -71,6 +82,7 @@ class NoticeService extends ChangeNotifier {
       ),
       iOS: DarwinNotificationDetails(),
       macOS: DarwinNotificationDetails(),
+      windows: WindowsNotificationDetails(),
     );
     try {
       await _plugin.show(
