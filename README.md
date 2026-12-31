@@ -40,6 +40,26 @@ Making everyday work easier.
 
 No account, no login, nothing leaves your own network in this version.
 
+## Screenshots
+
+<p>
+  <img src="screenshots/android.png" alt="Nexa Screen Share on Android" width="260">
+  <img src="screenshots/windows.png" alt="Nexa Screen Share on Windows" width="560">
+</p>
+
+Android settings and the Windows home screen. Mac looks the same as Windows.
+
+## Security
+
+Every device has its own identity key. The first connection asks for Accept,
+and that creates trust: later, a trusted device must prove it holds the same
+key — just claiming a name or ID is not enough. Each session then uses a fresh
+X25519 key exchange and ChaCha20-Poly1305 authenticated encryption, so the
+screen, sound, control and clipboard all travel sealed on your own network.
+QR codes carry a one-time token and the device key fingerprint, old QR codes
+stop working, replayed or tampered messages are rejected, and repeated
+connection attempts are rate-limited.
+
 ## Platforms
 
 - Android (phone and tablet)
