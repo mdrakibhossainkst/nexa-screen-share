@@ -312,15 +312,8 @@ class ScamWarningDialogState extends State<ScamWarningDialog> {
         borderRadius: BorderRadius.circular(20.0),
         child: SingleChildScrollView(
           child: Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topRight,
-                end: Alignment.bottomLeft,
-                colors: [
-                  Color(0xffe242bc),
-                  Color(0xfff4727c),
-                ],
-              ),
+            decoration: const BoxDecoration(
+              color: Color(0xffe242bc),
             ),
             padding: EdgeInsets.all(25.0),
             child: Column(
@@ -885,8 +878,10 @@ class PaddingCard extends StatelessWidget {
     return SizedBox(
         width: double.maxFinite,
         child: Card(
+          color: MyTheme.skyCard(context),
+          elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(13),
+            borderRadius: BorderRadius.circular(20),
           ),
           margin: const EdgeInsets.fromLTRB(12.0, 10.0, 12.0, 0),
           child: Padding(
