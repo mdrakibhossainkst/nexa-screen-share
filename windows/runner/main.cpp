@@ -25,8 +25,20 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
   FlutterWindow window(project);
-  Win32Window::Point origin(10, 10);
-  Win32Window::Size size(1280, 720);
+  // Open fully on screen and centred, never wider than the work area,
+  // so nothing is clipped on smaller displays.
+  RECT work{};
+  ::SystemParametersInfo(SPI_GETWORKAREA, 0, &work, 0);
+  int work_width = work.right - work.left;
+  int work_height = work.bottom - work.top;
+  int width = work_width > 0 && work_width - 40 < 1280 ? work_width - 40
+                                                        : 1280;
+  int height = work_height > 0 && work_height - 40 < 760
+                   ? work_height - 40
+                   : 760;
+  Win32Window::Point origin(work.left + (work_width - width) / 2,
+                            work.top + (work_height - height) / 2);
+  Win32Window::Size size(width, height);
   if (!window.Create(L"nexa_screen_share", origin, size)) {
     return EXIT_FAILURE;
   }

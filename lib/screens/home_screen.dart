@@ -434,47 +434,68 @@ class _HomeScreenState extends State<HomeScreen> {
                 },
               ),
               const SizedBox(height: 20),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(18),
-                      child: Row(
-                        children: [
-                          if (_qrPayload.isNotEmpty)
-                            Container(
-                              color: Colors.white,
-                              padding: const EdgeInsets.all(8),
-                              child: QrImageView(
-                                  data: _qrPayload, size: 132),
-                            ),
-                          const SizedBox(width: 16),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text('Scan to connect',
-                                  style: TextStyle(
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.w800)),
-                              const SizedBox(height: 6),
-                              SizedBox(
-                                width: 210,
-                                child: Text(
-                                  'Open Nexa Screen Share on your phone '
-                                  'and scan this code. It connects directly.',
-                                  style: TextStyle(color: context.muted),
-                                ),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final qrCard = ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 460),
+                    child: Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Row(
+                          children: [
+                            if (_qrPayload.isNotEmpty)
+                              Container(
+                                color: Colors.white,
+                                padding: const EdgeInsets.all(8),
+                                child: QrImageView(
+                                    data: _qrPayload, size: 132),
                               ),
-                            ],
-                          ),
-                        ],
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment:
+                                    CrossAxisAlignment.start,
+                                children: [
+                                  const Text('Scan to connect',
+                                      style: TextStyle(
+                                          fontSize: 17,
+                                          fontWeight: FontWeight.w800)),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'Open Nexa Screen Share on your phone '
+                                    'and scan this code. It connects directly.',
+                                    style:
+                                        TextStyle(color: context.muted),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 16),
-                  _badges(context),
-                ],
+                  );
+                  // Narrow window: badges wrap below the QR card instead
+                  // of being clipped at the right edge.
+                  if (constraints.maxWidth < 780) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        qrCard,
+                        const SizedBox(height: 16),
+                        _badges(context),
+                      ],
+                    );
+                  }
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      qrCard,
+                      const SizedBox(width: 16),
+                      Expanded(child: _badges(context)),
+                    ],
+                  );
+                },
               ),
             ],
           ),
