@@ -1059,7 +1059,7 @@ void AudioCaptureThreadMain() {
   };
 
   ComPtr<IMMDeviceEnumerator> enumerator;
-  if (FAILED(::CoCreateInstance(CLSID_MMDeviceEnumerator, nullptr,
+  if (FAILED(::CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr,
                                 CLSCTX_ALL, IID_PPV_ARGS(&enumerator)))) {
     fail("Audio device enumerator could not be created");
     return;
@@ -1072,7 +1072,7 @@ void AudioCaptureThreadMain() {
     return;
   }
   ComPtr<IAudioClient> client;
-  if (FAILED(device->Activate(IID_IAudioClient, CLSCTX_ALL, nullptr,
+  if (FAILED(device->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr,
                               &client)) ||
       !client) {
     fail("Audio client could not be activated");
