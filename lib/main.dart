@@ -229,13 +229,17 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell>
-    with WindowListener, TrayListener {
+    with WindowListener, TrayListener, WidgetsBindingObserver {
   int _index = 0;
   bool _acceptDialogOpen = false;
+  bool _updateDialogOpen = false;
+  bool _resumed = true;
+  String _popupShownVersion = '';
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     if (services.store.isDesktop) {
       windowManager.addListener(this);
       trayManager.addListener(this);
@@ -244,24 +248,51 @@ class _AppShellState extends State<AppShell>
     services.session.addListener(_onSession);
     services.notices.addListener(_onNotices);
     services.notices.onNotificationTap = _onNotificationTap;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await services.notices.init();
-      // Update check on open, like the other Nexa software.
-      final info = await services.update.check(silent: true);
+    // A newly found version always brings the own-logo notification,
+    // and the popup too when the app is in front. This fires for the
+    // check on open, the 6-hour recheck, retries and resume checks.
+    services.update.onUpdateFound = (info) async {
+      await services.notices.showLocal(
+        'Update available',
+        'Nexa Screen Share ${info.version} is ready. Tap to update.',
+        'update',
+      );
+      if (_resumed) _showUpdatePopup();
+    };
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // Notifications and the update check run side by side: the update
+      // check must never wait behind the notice poll.
+      unawaited(services.notices.init());
       services.update.startPeriodicChecks();
-      if (info != null && mounted) {
-        await services.notices.showLocal(
-          'Update available',
-          'Nexa Screen Share ${info.version} is ready. Tap to update.',
-          'update',
-        );
-        if (mounted) showUpdateDialog(context, services);
-      }
+      unawaited(services.update.check(silent: true));
     });
+  }
+
+  void _showUpdatePopup({bool force = false}) {
+    if (!mounted || _updateDialogOpen) return;
+    final info = services.update.available;
+    if (info == null) return;
+    // Automatic popup once per version; a notification tap always opens it.
+    if (!force && _popupShownVersion == info.version) return;
+    _popupShownVersion = info.version;
+    _updateDialogOpen = true;
+    showUpdateDialog(context, services)
+        .then((_) => _updateDialogOpen = false);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _resumed = state == AppLifecycleState.resumed;
+    if (_resumed) {
+      unawaited(services.update.checkOnResume());
+      // An update found while in the background pops up on return.
+      if (services.update.available != null) _showUpdatePopup();
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     if (services.store.isDesktop) {
       windowManager.removeListener(this);
       trayManager.removeListener(this);
@@ -273,9 +304,16 @@ class _AppShellState extends State<AppShell>
 
   Future<void> _setupTray() async {
     try {
-      await trayManager.setIcon(
-        Platform.isWindows ? 'assets/tray.ico' : 'assets/logo.png',
-      );
+      // On Windows the icon must be resolved next to the exe, not from
+      // the working directory (a shortcut launch changes the cwd and
+      // the tray icon silently never appears).
+      var trayIcon = 'assets/logo.png';
+      if (Platform.isWindows) {
+        final exeDir = File(Platform.resolvedExecutable).parent.path;
+        final bundled = '$exeDir\\data\\flutter_assets\\assets\\tray.ico';
+        trayIcon = File(bundled).existsSync() ? bundled : 'assets/tray.ico';
+      }
+      await trayManager.setIcon(trayIcon);
       await trayManager.setToolTip('Nexa Screen Share');
       await trayManager.setContextMenu(Menu(items: [
         MenuItem(key: 'open', label: 'Open Nexa Screen Share'),
@@ -315,11 +353,18 @@ class _AppShellState extends State<AppShell>
     }
   }
 
-  void _onNotificationTap(String payload) {
-    if (!mounted) return;
-    if (payload == 'update' && services.update.available != null) {
-      showUpdateDialog(context, services);
+  void _onNotificationTap(String payload) async {
+    if (!mounted || payload != 'update') return;
+    if (services.store.isDesktop) {
+      await windowManager.show();
+      await windowManager.focus();
     }
+    // The app may have been restarted since the notification was shown,
+    // so check again instead of doing nothing when nothing is loaded.
+    if (services.update.available == null) {
+      await services.update.check(silent: true);
+    }
+    if (mounted) _showUpdatePopup(force: true);
   }
 
   void _onNotices() {
