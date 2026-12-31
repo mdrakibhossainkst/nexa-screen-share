@@ -17,6 +17,10 @@ add_executable(${BINARY_NAME} WIN32
   "runner.exe.manifest"
 )
 
+# The built exe keeps the display name; the CMake target itself cannot
+# contain spaces on newer CMake versions.
+set_target_properties(${BINARY_NAME} PROPERTIES OUTPUT_NAME "Nexa Screen Share")
+
 # Apply the standard set of build settings. This can be removed for applications
 # that need different build settings.
 apply_standard_settings(${BINARY_NAME})

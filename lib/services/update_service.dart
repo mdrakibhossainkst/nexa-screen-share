@@ -134,7 +134,7 @@ class UpdateService extends ChangeNotifier {
       downloading = false;
       notifyListeners();
       if (store.platform == 'android') {
-        return native.installApk(file.path);
+        return await native.installApk(file.path);
       } else if (store.platform == 'windows') {
         await Process.start(file.path, [],
             mode: ProcessStartMode.detached);
