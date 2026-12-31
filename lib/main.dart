@@ -237,8 +237,178 @@ class _AppShellState extends State<AppShell>
   void initState() {
     super.initState();
     if (services.store.isDesktop) {
+      windowManager.addListener(this);
+      trayManager.addListener(this);
+      _setupTray();
+    }
+    services.session.addListener(_onSession);
+    services.notices.addListener(_onNotices);
+    services.notices.onNotificationTap = _onNotificationTap;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await services.notices.init();
+      // Update check on open, like the other Nexa software.
+      final info = await services.update.check(silent: true);
+      services.update.startPeriodicChecks();
+      if (info != null && mounted) {
+        await services.notices.showLocal(
+          'Update available',
+          'Nexa Screen Share ${info.version} is ready. Tap to update.',
+          'update',
+        );
+        if (mounted) showUpdateDialog(context, services);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    if (services.store.isDesktop) {
+      windowManager.removeListener(this);
+      trayManager.removeListener(this);
+    }
+    services.session.removeListener(_onSession);
+    services.notices.removeListener(_onNotices);
+    super.dispose();
+  }
+
+  Future<void> _setupTray() async {
+    try {
+      await trayManager.setIcon(
+        Platform.isWindows ? 'assets/tray.ico' : 'assets/logo.png',
+      );
+      await trayManager.setToolTip('Nexa Screen Share');
+      await trayManager.setContextMenu(Menu(items: [
+        MenuItem(key: 'open', label: 'Open Nexa Screen Share'),
+        MenuItem.separator(),
+        MenuItem(key: 'quit', label: 'Quit'),
+      ]));
+    } catch (_) {}
+  }
+
+  @override
+  void onWindowClose() async {
+    // Keep running in the background; only the tray/menu bar icon quits.
+    await windowManager.hide();
+  }
+
+  @override
+  void onTrayIconMouseDown() async {
+    await windowManager.show();
+    await windowManager.focus();
+  }
+
+  @override
+  void onTrayIconRightMouseDown() {
+    trayManager.popUpContextMenu();
+  }
+
+  @override
+  void onTrayMenuItemClick(MenuItem menuItem) async {
+    if (menuItem.key == 'open') {
+      await windowManager.show();
+      await windowManager.focus();
+    } else if (menuItem.key == 'quit') {
+      await services.native.setAllowQuit(true);
+      await windowManager.setPreventClose(false);
+      await trayManager.destroy();
+      exit(0);
+    }
+  }
+
+  void _onNotificationTap(String payload) {
+    if (!mounted) return;
+    if (payload == 'update' && services.update.available != null) {
+      showUpdateDialog(context, services);
+    }
+  }
+
+  void _onNotices() {
+    final notice = services.notices.takePending();
+    if (notice == null || !mounted) return;
+    // Admin / report-resolved notice: shown once, then never again.
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Row(
+          children: [
+            const AppLogo(size: 36),
+            const SizedBox(width: 10),
+            Expanded(child: Text(notice.title)),
+          ],
+        ),
+        content: Text(notice.body),
+        actions: [
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 46)),
+            onPressed: () => Navigator.pop(context),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _onSession() {
+    final req = services.session.incomingRequest;
+    if (req != null && !_acceptDialogOpen && mounted) {
+      _acceptDialogOpen = true;
+      if (services.store.isDesktop) {
+        windowManager.show();
+        windowManager.focus();
+      }
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => AlertDialog(
+          title: const Row(
+            children: [
+              AppLogo(size: 40),
+              SizedBox(width: 12),
+              Expanded(child: Text('Connect request')),
+            ],
+          ),
+          content: Text(
+            '${req.name} wants to see and control this '
+            '${services.store.isDesktop ? 'computer' : 'phone'}.\n\n'
+            'This is asked only the first time. After you accept, '
+            'this device will connect directly.',
+          ),
+          actions: [
+            OutlinedButton(
+              onPressed: () {
+                services.session.answerIncoming(false);
+                Navigator.pop(context);
+              },
+              child: const Text('Decline'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 50)),
+              onPressed: () {
+                services.session.answerIncoming(true);
+                Navigator.pop(context);
+              },
+              child: const Text('Accept'),
+            ),
+          ],
+        ),
+      ).then((_) => _acceptDialogOpen = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pages = [
+      HomeScreen(services: services),
+      DevicesScreen(services: services),
+      SettingsScreen(services: services),
+    ];
+    if (services.store.isDesktop) {
       const labels = ['Home', 'Devices', 'Settings'];
-      const icons = [Icons.home_outlined, Icons.devices_outlined, Icons.settings_outlined];
+      const icons = [
+        Icons.home_outlined,
+        Icons.devices_outlined,
+        Icons.settings_outlined
+      ];
       const selectedIcons = [Icons.home, Icons.devices, Icons.settings];
       return Scaffold(
         body: Row(

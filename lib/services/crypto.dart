@@ -17,7 +17,7 @@ import 'package:cryptography/cryptography.dart';
 class NexaCrypto {
   static final _ed = Ed25519();
   static final _x = X25519();
-  static final _aead = ChaCha20.poly1305Aead();
+  static final _aead = Chacha20.poly1305Aead();
   static final _hkdf = Hkdf(hmac: Hmac.sha256(), outputLength: 32);
 
   static List<int> randomBytes(int n) {
