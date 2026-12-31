@@ -1,0 +1,123 @@
+name: Screenshots
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/screenshots.yml']
+  workflow_dispatch:
+
+jobs:
+  android-screenshots:
+    name: Android screenshots
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decode binary assets
+        run: python3 tools/decode_assets.py
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build apk --release
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run emulator and screenshot
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            adb install -r build/app/outputs/flutter-apk/app-release.apk
+            adb shell pm grant com.nexa.screenshare android.permission.CAMERA || true
+            adb shell pm grant com.nexa.screenshare android.permission.POST_NOTIFICATIONS || true
+            adb shell monkey -p com.nexa.screenshare -c android.intent.category.LAUNCHER 1
+            sleep 10
+            adb exec-out screencap -p > android-home.png
+            adb shell input tap 540 2280
+            sleep 3
+            adb exec-out screencap -p > android-devices.png
+            adb shell input tap 900 2280
+            sleep 3
+            adb exec-out screencap -p > android-settings.png
+            adb shell uiautomator dump /sdcard/ui.xml && adb pull /sdcard/ui.xml ui-settings.xml || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-screenshots
+          path: |
+            android-*.png
+            ui-*.xml
+          if-no-files-found: warn
+
+  mac-screenshots:
+    name: Mac screenshots
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decode binary assets
+        run: python3 tools/decode_assets.py
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build macos --release
+      - name: Screenshot real app
+        run: |
+          APP="build/macos/Build/Products/Release/Nexa Screen Share.app"
+          if [ ! -d "$APP" ]; then APP=$(find build/macos/Build/Products/Release -maxdepth 1 -name '*.app' | head -1); fi
+          open "$APP"
+          sleep 14
+          screencapture -x mac-home.png || true
+          sleep 3
+          screencapture -x mac-home-2.png || true
+          ls -la mac-*.png || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-screenshots
+          path: mac-*.png
+          if-no-files-found: warn
+
+  windows-screenshots:
+    name: Windows screenshots
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decode binary assets
+        run: python tools/decode_assets.py
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build windows --release
+      - name: Screenshot real app
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem build/windows/x64/runner/Release/*.exe | Select-Object -First 1
+          Start-Process $exe.FullName
+          Start-Sleep -Seconds 14
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("$PWD/windows-home.png")
+          Start-Sleep -Seconds 3
+          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("$PWD/windows-home-2.png")
+          Get-ChildItem windows-*.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-screenshots
+          path: windows-*.png
+          if-no-files-found: warn
