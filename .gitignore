@@ -52,3 +52,9 @@ app.*.map.json
 !*.png.b64
 *.mp4
 *.bmp
+
+# Signing secrets — never commit
+*.keystore
+*.jks
+key.properties
+.private-signing/
