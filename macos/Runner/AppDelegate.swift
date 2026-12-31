@@ -7,12 +7,19 @@ class AppDelegate: FlutterAppDelegate {
   override func applicationDidFinishLaunching(_ notification: Notification) {
     NexaScreenSharePlugin.launchBreadcrumb("applicationDidFinishLaunching")
     super.applicationDidFinishLaunching(notification)
-    NexaScreenSharePlugin.installMenuBarIcon()
-    // Never rely only on Dart/window_manager to reveal the window: if the
-    // engine or Dart startup stalls on an old Mac, a visible window (even
-    // blank) proves the process launched instead of looking dead in Dock.
-    NexaScreenSharePlugin.showMainWindow()
-    NexaScreenSharePlugin.launchBreadcrumb("window shown, menu bar installed")
+    NexaScreenSharePlugin.launchBreadcrumb("window shown")
+    // Install the menu-bar icon and reveal the window on the next run-loop
+    // turn: doing it synchronously here can stall launch on some macOS
+    // versions (CI proof: breadcrumb after these calls never arrived,
+    // even though the window later appeared via Dart).
+    DispatchQueue.main.async {
+      NexaScreenSharePlugin.installMenuBarIcon()
+      // Never rely only on Dart/window_manager to reveal the window: if the
+      // engine or Dart startup stalls on an old Mac, a visible window (even
+      // blank) proves the process launched instead of looking dead in Dock.
+      NexaScreenSharePlugin.showMainWindow()
+      NexaScreenSharePlugin.launchBreadcrumb("menu bar installed")
+    }
   }
 
   override func applicationShouldTerminate(
