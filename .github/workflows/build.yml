@@ -1,0 +1,138 @@
+name: Build Nexa Screen Share
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decode binary assets
+        run: python3 tools/decode_assets.py
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+      - name: Build APK
+        run: flutter build apk --release
+      - name: Rename APK
+        run: |
+          VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
+          cp build/app/outputs/flutter-apk/app-release.apk "Nexa-Screen-Share-$VERSION.apk"
+          echo "VERSION=$VERSION" >> $GITHUB_ENV
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: Nexa-Screen-Share-*.apk
+
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decode binary assets
+        run: python tools/decode_assets.py
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Build Windows
+        run: flutter build windows --release
+      - name: Package zip
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path pubspec.yaml -Pattern '^version: (.+)$').Matches[0].Groups[1].Value.Split('+')[0]
+          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "Nexa-Screen-Share-$version-Windows.zip"
+          echo "VERSION=$version" >> $env:GITHUB_ENV
+      - name: Build installer (Inno Setup)
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppVersion=$env:VERSION installer.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            Nexa-Screen-Share-*.zip
+            Nexa-Screen-Share-*-Setup.exe
+
+  macos:
+    name: Mac Universal
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decode binary assets
+        run: python3 tools/decode_assets.py
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Build macOS (Universal)
+        run: flutter build macos --release
+      - name: Check architectures
+        run: |
+          APP="build/macos/Build/Products/Release/Nexa Screen Share.app"
+          if [ ! -d "$APP" ]; then APP=$(find build/macos/Build/Products/Release -maxdepth 1 -name '*.app' | head -1); fi
+          echo "App: $APP"
+          BIN="$APP/Contents/MacOS/$(defaults read "$PWD/$APP/Contents/Info.plist" CFBundleExecutable)"
+          lipo -info "$BIN" || true
+          echo "APP_PATH=$APP" >> $GITHUB_ENV
+      - name: Package DMG (designed background, Universal)
+        run: |
+          VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
+          brew install create-dmg
+          mkdir -p dmg-staging
+          cp -R "$APP_PATH" dmg-staging/
+          create-dmg \
+            --volname "Nexa Screen Share" \
+            --background dmg-background.png \
+            --window-pos 200 120 \
+            --window-size 660 400 \
+            --icon-size 96 \
+            --icon "Nexa Screen Share.app" 165 280 \
+            --hide-extension "Nexa Screen Share.app" \
+            --app-drop-link 495 280 \
+            --no-internet-enable \
+            "Nexa-Screen-Share-$VERSION-Mac-Universal.dmg" \
+            dmg-staging/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: Nexa-Screen-Share-*.dmg
+
+  release:
+    name: Draft release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [android, windows, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Create draft release (never published automatically)
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          files: artifacts/**/*
+          body: |
+            Nexa Screen Share — share and control screens with sound between
+            mobile, Windows and Mac on the same network.
+
+            A Nexa Software Hub product. Making everyday work easier.
