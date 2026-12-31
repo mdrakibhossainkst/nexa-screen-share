@@ -25,7 +25,7 @@ class NoticeService extends ChangeNotifier {
   NoticeService(this.store);
 
   static const _base = 'https://nexasoftwarehub.pages.dev';
-  static const appSlug = 'nexa-screen-share';
+  static const appSlug = 'screen-share';
 
   final _plugin = FlutterLocalNotificationsPlugin();
   bool _pluginReady = false;
@@ -86,7 +86,7 @@ class NoticeService extends ChangeNotifier {
   /// Each notice is shown exactly once (id remembered on device).
   Future<void> poll() async {
     try {
-      final uri = Uri.parse('$_base/api/notifications').replace(
+      final uri = Uri.parse('$_base/api/announcements').replace(
           queryParameters: {
             'app': appSlug,
             'device': store.deviceId,
@@ -95,7 +95,10 @@ class NoticeService extends ChangeNotifier {
       final res = await http.get(uri).timeout(const Duration(seconds: 12));
       if (res.statusCode != 200) return;
       final j = jsonDecode(res.body);
-      final list = (j is Map ? j['notices'] : j) as List? ?? [];
+      final list =
+          (j is Map ? (j['announcements'] ?? j['notices'] ?? j['items']) : j)
+                  as List? ??
+              [];
       for (final item in list) {
         final m = Map<String, dynamic>.from(item as Map);
         final notice = AdminNotice(
@@ -128,6 +131,7 @@ class NoticeService extends ChangeNotifier {
             Uri.parse('$_base/api/report'),
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode({
+              'source': 'screen-share-app',
               'app': appSlug,
               'appName': 'Nexa Screen Share',
               'version': appVersion,
