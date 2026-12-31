@@ -640,7 +640,7 @@ extension NexaScreenSharePlugin: SCStreamOutput, SCStreamDelegate {
                 sampleBuffer, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]],
               let attachments = attachmentsArray.first,
               let statusRaw = attachments[SCStreamFrameInfo.status] as? Int,
-              let status = SCStreamFrameStatus(rawValue: statusRaw),
+              let status = SCFrameStatus(rawValue: statusRaw),
               status == .complete,
               let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer),
               let displayID = displayID(for: stream)
