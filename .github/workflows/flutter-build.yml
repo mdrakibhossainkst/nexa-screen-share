@@ -1529,6 +1529,18 @@ jobs:
           python3 -m venv /tmp/dsvenv
           /tmp/dsvenv/bin/pip install --quiet ds_store
           /tmp/dsvenv/bin/python3 - <<'PYEOF'
+          # ds_store chokes on Finder-written bookmark entries in this
+          # .DS_Store ("Not a bookmark file (truncated)", run 143) while
+          # iterating, before icvp is reached. Keep alias/bookmark values
+          # as raw bytes; icvp itself is a plist dict and still parses.
+          import mac_alias.bookmark as _bm
+          _orig_from_bytes = _bm.Bookmark.from_bytes
+          def _safe_from_bytes(data):
+              try:
+                  return _orig_from_bytes(data)
+              except Exception:
+                  return bytes(data)
+          _bm.Bookmark.from_bytes = staticmethod(_safe_from_bytes)
           from ds_store import DSStore
           icvp = None
           with DSStore.open('/tmp/nexa-dmg-check/.DS_Store', 'r') as d:
@@ -1543,6 +1555,7 @@ jobs:
           print('DMG layout OK: Finder .DS_Store selects background picture')
           PYEOF
       - name: Screenshot Universal DMG window (proof)
+        if: always()
         continue-on-error: true
         run: |
           DMG="Nexa-Screen-Share-${{ env.VERSION }}-Mac-Universal.dmg"
@@ -1553,6 +1566,7 @@ jobs:
           screencapture -x dmg-window-screenshot.png || true
           hdiutil detach "/Volumes/Nexa Screen Share" || true
       - name: Upload DMG window screenshot
+        if: always()
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
@@ -1560,6 +1574,7 @@ jobs:
           path: dmg-window-screenshot.png
           if-no-files-found: warn
       - name: Upload Universal DMG
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: nexa-mac-universal-dmg
