@@ -66,7 +66,7 @@ env:
   VCPKG_COMMIT_ID: "9e593bb18ea69cc5095e012465dcd675a822ed0d"
   VCPKG_CMAKE_VERSION: "4.3.0"
   ARMV7_VCPKG_COMMIT_ID: "6f29f12e82a8293156836ad81cc9bf5af41fe836" # 2025.01.13, got "/opt/artifacts/vcpkg/vcpkg: No such file or directory" with latest version
-  VERSION: "0.2.0"
+  VERSION: "0.2.1"
   NDK_VERSION: "r28c"
   #signing keys env variable checks
   ANDROID_KEYSTORE_BASE64: "${{ secrets.ANDROID_KEYSTORE_BASE64 }}"
@@ -706,7 +706,12 @@ jobs:
 
       - name: Install build runtime
         run: |
-          brew install create-dmg
+          # dmgbuild, not create-dmg: create-dmg styles the DMG window by
+          # driving Finder over AppleScript, which silently no-ops on CI
+          # runners (no background, default dark window). dmgbuild writes
+          # .DS_Store directly. See res/dmgbuild-settings.py.
+          python3 -m venv /tmp/dmgvenv
+          /tmp/dmgvenv/bin/pip install --quiet "dmgbuild==1.6.5"
           # pkg-config is handled in a separate step, because it may be already installed by `macos-latest`(14.7.1) runner
           if command -v pkg-config &>/dev/null; then
               echo "pkg-config is already installed"
@@ -868,10 +873,9 @@ jobs:
       - name: create unsigned dmg
         if: env.UPLOAD_ARTIFACT == 'true'
         run: |
-          CREATE_DMG="$(command -v create-dmg)"
-          CREATE_DMG="$(readlink -f "$CREATE_DMG")"
-          sed -i -e 's/MAXIMUM_UNMOUNTING_ATTEMPTS=3/MAXIMUM_UNMOUNTING_ATTEMPTS=7/' "$CREATE_DMG"
-          create-dmg --background res/dmg-background.png --icon "Nexa Screen Share.app" 170 200 --hide-extension "Nexa Screen Share.app" --window-size 660 420 --icon-size 96 --app-drop-link 490 200 Nexa-Screen-Share-${{ env.VERSION }}-Mac-${{ matrix.job.arch }}.dmg "./flutter/build/macos/Build/Products/Release/Nexa Screen Share.app"
+          tiffutil -cathidpicheck res/dmg-background.png res/dmg-background@2x.png -out /tmp/dmg-background.tiff
+          rm -f Nexa-Screen-Share-${{ env.VERSION }}-Mac-${{ matrix.job.arch }}.dmg
+          /tmp/dmgvenv/bin/dmgbuild -s res/dmgbuild-settings.py -D app="./flutter/build/macos/Build/Products/Release/Nexa Screen Share.app" -D background=/tmp/dmg-background.tiff "Nexa Screen Share" Nexa-Screen-Share-${{ env.VERSION }}-Mac-${{ matrix.job.arch }}.dmg
 
       - name: Upload unsigned macOS app
         if: env.UPLOAD_ARTIFACT == 'true'
@@ -883,10 +887,6 @@ jobs:
       - name: Codesign app and create signed dmg
         if: env.MACOS_P12_BASE64 != '' && env.UPLOAD_ARTIFACT == 'true'
         run: |
-          # Patch create-dmg to give more attempts to unmount image
-          CREATE_DMG="$(command -v create-dmg)"
-          CREATE_DMG="$(readlink -f "$CREATE_DMG")"
-          sed -i -e 's/MAXIMUM_UNMOUNTING_ATTEMPTS=3/MAXIMUM_UNMOUNTING_ATTEMPTS=7/' "$CREATE_DMG"
           # Unlock keychain
           security default-keychain -s rustdesk.keychain
           security unlock-keychain -p ${{ secrets.MACOS_P12_PASSWORD }} rustdesk.keychain
@@ -904,7 +904,9 @@ jobs:
               exit 1
             fi
           fi
-          create-dmg --background res/dmg-background.png --icon "Nexa Screen Share.app" 170 200 --hide-extension "Nexa Screen Share.app" --window-size 660 420 --icon-size 96 --app-drop-link 490 200 rustdesk-${{ env.VERSION }}.dmg "./flutter/build/macos/Build/Products/Release/Nexa Screen Share.app"
+          tiffutil -cathidpicheck res/dmg-background.png res/dmg-background@2x.png -out /tmp/dmg-background.tiff
+          rm -f rustdesk-${{ env.VERSION }}.dmg
+          /tmp/dmgvenv/bin/dmgbuild -s res/dmgbuild-settings.py -D app="./flutter/build/macos/Build/Products/Release/Nexa Screen Share.app" -D background=/tmp/dmg-background.tiff "Nexa Screen Share" rustdesk-${{ env.VERSION }}.dmg
           codesign --force --options runtime -s ${{ secrets.MACOS_CODESIGN_IDENTITY }} --deep --strict rustdesk-${{ env.VERSION }}.dmg -vvv
           # notarize the rustdesk-${{ env.VERSION }}.dmg
           rcodesign notary-submit --api-key-path ${{ github.workspace }}/rustdesk.json  --staple rustdesk-${{ env.VERSION }}.dmg
@@ -1467,7 +1469,10 @@ jobs:
           path: ./arm
       - name: Make Universal app and DMG
         run: |
-          brew install create-dmg
+          # dmgbuild, not create-dmg (Finder AppleScript no-ops on CI, so
+          # the background/layout never landed). See res/dmgbuild-settings.py.
+          python3 -m venv /tmp/dmgvenv
+          /tmp/dmgvenv/bin/pip install --quiet "dmgbuild==1.6.5"
           mkdir -p mnt-x64 mnt-arm
           hdiutil attach ./x64/*.dmg -mountpoint ./mnt-x64 -nobrowse
           hdiutil attach ./arm/*.dmg -mountpoint ./mnt-arm -nobrowse
@@ -1485,7 +1490,37 @@ jobs:
           mv ./universal.app "Nexa Screen Share.app"
           codesign --force --deep --sign - "Nexa Screen Share.app" || true
           lipo -info "Nexa Screen Share.app/Contents/MacOS/Nexa Screen Share" || true
-          create-dmg --background res/dmg-background.png --icon "Nexa Screen Share.app" 170 200 --hide-extension "Nexa Screen Share.app" --window-size 660 420 --icon-size 96 --app-drop-link 490 200 "Nexa-Screen-Share-${{ env.VERSION }}-Mac-Universal.dmg" "Nexa Screen Share.app"
+          tiffutil -cathidpicheck res/dmg-background.png res/dmg-background@2x.png -out /tmp/dmg-background.tiff
+          rm -f "Nexa-Screen-Share-${{ env.VERSION }}-Mac-Universal.dmg"
+          /tmp/dmgvenv/bin/dmgbuild -s res/dmgbuild-settings.py -D app="Nexa Screen Share.app" -D background=/tmp/dmg-background.tiff "Nexa Screen Share" "Nexa-Screen-Share-${{ env.VERSION }}-Mac-Universal.dmg"
+      - name: Verify Universal DMG layout (background must be inside)
+        run: |
+          DMG="Nexa-Screen-Share-${{ env.VERSION }}-Mac-Universal.dmg"
+          mkdir -p /tmp/nexa-dmg-check
+          hdiutil attach "$DMG" -mountpoint /tmp/nexa-dmg-check -nobrowse -readonly
+          trap 'hdiutil detach /tmp/nexa-dmg-check || true' EXIT
+          ls -la /tmp/nexa-dmg-check
+          test -f /tmp/nexa-dmg-check/.DS_Store || { echo "::error::DMG has no .DS_Store - Finder layout/background missing"; exit 1; }
+          ls /tmp/nexa-dmg-check/.background.* >/dev/null || { echo "::error::DMG has no background picture file"; exit 1; }
+          test -d "/tmp/nexa-dmg-check/Nexa Screen Share.app"
+          test -L /tmp/nexa-dmg-check/Applications
+          echo "DMG layout OK: .DS_Store + background present"
+      - name: Screenshot Universal DMG window (proof)
+        continue-on-error: true
+        run: |
+          DMG="Nexa-Screen-Share-${{ env.VERSION }}-Mac-Universal.dmg"
+          hdiutil attach "$DMG" -readonly
+          open "/Volumes/Nexa Screen Share"
+          sleep 10
+          screencapture -x dmg-window-screenshot.png || true
+          hdiutil detach "/Volumes/Nexa Screen Share" || true
+      - name: Upload DMG window screenshot
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexa-dmg-window-screenshot
+          path: dmg-window-screenshot.png
+          if-no-files-found: warn
       - name: Upload Universal DMG
         uses: actions/upload-artifact@v4
         with:
