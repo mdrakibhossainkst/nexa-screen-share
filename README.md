@@ -5,7 +5,8 @@
 <h1 align="center">Nexa Screen Share</h1>
 
 <p align="center">
-  Share and control screens with sound between mobile, Windows and Mac.<br>
+  Share and control screens with sound between mobile, Windows and Mac —
+  from anywhere, with an ID and one-time password, like AnyDesk.<br>
   A product of <a href="https://nexasoftwarehub.pages.dev/">Nexa Software Hub</a>.
 </p>
 
@@ -29,16 +30,26 @@
 - File transfer, clipboard sync and chat between devices
 - Encrypted connections
 
+## Screenshots
+
+<p align="center">
+  <img src="screenshots/windows.png" width="720" alt="Nexa Screen Share 0.2.0 on Windows">
+</p>
+
+<p align="center">
+  <img src="screenshots/mac.png" width="720" alt="Nexa Screen Share 0.2.0 on Mac">
+</p>
+
 ## Download
 
-Get the latest version from the
+Latest version: **0.2.0** — get it from the
 [website](https://nexascreenshare.pages.dev/) or from
 [GitHub Releases](https://github.com/mdrakibhossainkst/nexa-screen-share/releases):
 
-- Android — `Nexa-Screen-Share-<version>.apk`
-- Windows — `Nexa-Screen-Share-<version>-Windows-x64.msi` (installer) or
-  `Nexa-Screen-Share-<version>-Windows-x64.exe` (portable)
-- Mac — `Nexa-Screen-Share-<version>-Mac-Universal.dmg`
+- Android — `Nexa-Screen-Share-0.2.0-universal.apk`
+- Windows — `Nexa-Screen-Share-0.2.0-Windows-x86_64.msi` (installer) or
+  `Nexa-Screen-Share-0.2.0-Windows-x86_64.exe` (portable)
+- Mac — `Nexa-Screen-Share-0.2.0-Mac-Universal.dmg` (Apple Silicon + Intel)
 
 ## Report a problem
 
