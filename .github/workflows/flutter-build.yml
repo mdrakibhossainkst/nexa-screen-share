@@ -1469,10 +1469,15 @@ jobs:
           path: ./arm
       - name: Make Universal app and DMG
         run: |
-          # dmgbuild, not create-dmg (Finder AppleScript no-ops on CI, so
-          # the background/layout never landed). See res/dmgbuild-settings.py.
-          python3 -m venv /tmp/dmgvenv
-          /tmp/dmgvenv/bin/pip install --quiet "dmgbuild==1.6.5"
+          # create-dmg, not dmgbuild: dmgbuild hand-writes .DS_Store with a
+          # minimal mac_alias background alias, which current Finder ignores
+          # (0.2.1 CI screenshot: icons placed, window plain white, no
+          # background). create-dmg drives Finder itself, so Finder writes
+          # the .DS_Store/background alias -- the same method Tauri uses for
+          # the other Nexa DMGs, whose backgrounds do show on CI and on
+          # Ventura. Background art: res/dmg-background.png (660x420) with
+          # dmg-background@2x.png beside it for Retina.
+          brew install create-dmg
           mkdir -p mnt-x64 mnt-arm
           hdiutil attach ./x64/*.dmg -mountpoint ./mnt-x64 -nobrowse
           hdiutil attach ./arm/*.dmg -mountpoint ./mnt-arm -nobrowse
@@ -1490,9 +1495,21 @@ jobs:
           mv ./universal.app "Nexa Screen Share.app"
           codesign --force --deep --sign - "Nexa Screen Share.app" || true
           lipo -info "Nexa Screen Share.app/Contents/MacOS/Nexa Screen Share" || true
-          tiffutil -cathidpicheck res/dmg-background.png res/dmg-background@2x.png -out /tmp/dmg-background.tiff
+          rm -rf dmg-staging
+          mkdir dmg-staging
+          cp -R "Nexa Screen Share.app" dmg-staging/
           rm -f "Nexa-Screen-Share-${{ env.VERSION }}-Mac-Universal.dmg"
-          /tmp/dmgvenv/bin/dmgbuild -s res/dmgbuild-settings.py -D app="Nexa Screen Share.app" -D background=/tmp/dmg-background.tiff "Nexa Screen Share" "Nexa-Screen-Share-${{ env.VERSION }}-Mac-Universal.dmg"
+          create-dmg \
+            --volname "Nexa Screen Share" \
+            --background "res/dmg-background.png" \
+            --window-pos 200 120 \
+            --window-size 660 420 \
+            --icon-size 96 \
+            --icon "Nexa Screen Share.app" 170 200 \
+            --hide-extension "Nexa Screen Share.app" \
+            --app-drop-link 490 200 \
+            "Nexa-Screen-Share-${{ env.VERSION }}-Mac-Universal.dmg" \
+            dmg-staging
       - name: Verify Universal DMG layout (background must be inside)
         run: |
           DMG="Nexa-Screen-Share-${{ env.VERSION }}-Mac-Universal.dmg"
@@ -1500,18 +1517,39 @@ jobs:
           hdiutil attach "$DMG" -mountpoint /tmp/nexa-dmg-check -nobrowse -readonly
           trap 'hdiutil detach /tmp/nexa-dmg-check || true' EXIT
           ls -la /tmp/nexa-dmg-check
+          ls -la /tmp/nexa-dmg-check/.background || true
           test -f /tmp/nexa-dmg-check/.DS_Store || { echo "::error::DMG has no .DS_Store - Finder layout/background missing"; exit 1; }
-          ls /tmp/nexa-dmg-check/.background.* >/dev/null || { echo "::error::DMG has no background picture file"; exit 1; }
+          ls /tmp/nexa-dmg-check/.background/* >/dev/null 2>&1 || ls /tmp/nexa-dmg-check/.background.* >/dev/null 2>&1 || { echo "::error::DMG has no background picture file"; exit 1; }
           test -d "/tmp/nexa-dmg-check/Nexa Screen Share.app"
           test -L /tmp/nexa-dmg-check/Applications
-          echo "DMG layout OK: .DS_Store + background present"
+          # File presence alone proved nothing in 0.2.1 (file was inside,
+          # Finder showed white). Parse .DS_Store: icvp must select the
+          # picture (backgroundType 2) with an alias, and Finder must have
+          # written it (create-dmg), not a hand-written minimal alias.
+          python3 -m venv /tmp/dsvenv
+          /tmp/dsvenv/bin/pip install --quiet ds_store
+          /tmp/dsvenv/bin/python3 - <<'PYEOF'
+          from ds_store import DSStore
+          icvp = None
+          with DSStore.open('/tmp/nexa-dmg-check/.DS_Store', 'r') as d:
+              for e in d:
+                  code = e.code.decode() if isinstance(e.code, bytes) else e.code
+                  if e.filename == '.' and code == 'icvp':
+                      icvp = e.value
+          print('icvp:', {k: (len(v) if isinstance(v, bytes) else v) for k, v in (icvp or {}).items()})
+          assert icvp, 'no icvp record'
+          assert icvp.get('backgroundType') == 2, 'backgroundType is not picture (2)'
+          assert icvp.get('backgroundImageAlias'), 'no backgroundImageAlias'
+          print('DMG layout OK: Finder .DS_Store selects background picture')
+          PYEOF
       - name: Screenshot Universal DMG window (proof)
         continue-on-error: true
         run: |
           DMG="Nexa-Screen-Share-${{ env.VERSION }}-Mac-Universal.dmg"
+          hdiutil detach "/Volumes/Nexa Screen Share" || true
           hdiutil attach "$DMG" -readonly
           open "/Volumes/Nexa Screen Share"
-          sleep 10
+          sleep 15
           screencapture -x dmg-window-screenshot.png || true
           hdiutil detach "/Volumes/Nexa Screen Share" || true
       - name: Upload DMG window screenshot
