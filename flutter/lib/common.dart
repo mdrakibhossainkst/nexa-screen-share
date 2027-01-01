@@ -442,7 +442,7 @@ class MyTheme {
       ),
     ),
     bottomNavigationBarTheme: BottomNavigationBarThemeData(
-      backgroundColor: Colors.white,
+      backgroundColor: Color(0xFFFFFFFF),
       selectedItemColor: accent,
       unselectedItemColor: darkGray,
       elevation: 0,
@@ -488,7 +488,7 @@ class MyTheme {
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        backgroundColor: Colors.white,
+        backgroundColor: Color(0xFFFFFFFF),
         foregroundColor: Color(0xFF12263A),
         side: BorderSide(color: mintBorder),
         padding: EdgeInsets.symmetric(horizontal: 22, vertical: 12),
