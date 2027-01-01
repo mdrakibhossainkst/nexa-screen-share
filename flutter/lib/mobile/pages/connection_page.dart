@@ -156,13 +156,13 @@ class _ConnectionPageState extends State<ConnectionPage> {
     }
   }
 
-  /// Design 1 (white + sky blue) card with this device's own ID and
+  /// Design 3 (soft mint + white, pill) card with this device's own ID and
   /// one-time password, mirroring the desktop ID board.
   Widget _buildMyDeviceCard() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final titleColor = Theme.of(context).textTheme.titleLarge?.color;
     final subColor = titleColor?.withOpacity(0.55);
-    final chipColor = isDark ? const Color(0xFF22364F) : Colors.white;
+    final chipColor = isDark ? const Color(0xFF1E4238) : Colors.white;
     return Align(
       alignment: Alignment.topCenter,
       child: Container(
@@ -171,7 +171,7 @@ class _ConnectionPageState extends State<ConnectionPage> {
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
         decoration: BoxDecoration(
           color: MyTheme.skyCard(context),
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(28),
         ),
         child: ChangeNotifierProvider<ServerModel>.value(
           value: gFFI.serverModel,
@@ -323,7 +323,8 @@ class _ConnectionPageState extends State<ConnectionPage> {
                           foregroundColor: Colors.white,
                           elevation: 0,
                           shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14)),
+                              borderRadius:
+                                  BorderRadius.circular(MyTheme.pillRadius)),
                         ),
                         icon: const Icon(Icons.mobile_screen_share),
                         label: Text(translate('Share screen'),
@@ -373,6 +374,7 @@ class _ConnectionPageState extends State<ConnectionPage> {
   /// UI for the remote ID TextField.
   /// Search for a peer and connect to it if the id exists.
   Widget _buildRemoteIDTextField() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final w = SizedBox(
       height: 88,
       child: Padding(
@@ -380,9 +382,12 @@ class _ConnectionPageState extends State<ConnectionPage> {
         child: Ink(
           decoration: BoxDecoration(
             color: Theme.of(context).cardColor,
-            borderRadius: const BorderRadius.all(Radius.circular(18)),
+            borderRadius: const BorderRadius.all(Radius.circular(36)),
             border: Border.all(
-                color: MyTheme.accent.withOpacity(0.35), width: 1.5),
+                color: isDark
+                    ? const Color(0xFF2A4A44)
+                    : MyTheme.mintBorder,
+                width: 1.5),
           ),
           child: Row(
             children: <Widget>[
@@ -517,7 +522,7 @@ class _ConnectionPageState extends State<ConnectionPage> {
                                 ],
                               ),
                               child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(5),
+                                  borderRadius: BorderRadius.circular(20),
                                   child: Material(
                                       elevation: 4,
                                       child: ConstrainedBox(
@@ -579,7 +584,7 @@ class _ConnectionPageState extends State<ConnectionPage> {
                 disabledForegroundColor: Colors.white,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16)),
+                    borderRadius: BorderRadius.circular(MyTheme.pillRadius)),
               ),
               icon: const Icon(Icons.connected_tv, size: 24),
               label: Text(translate('Connect'),
@@ -600,7 +605,7 @@ class _ConnectionPageState extends State<ConnectionPage> {
                 side: BorderSide(color: MyTheme.accent.withOpacity(0.35)),
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
+                    borderRadius: BorderRadius.circular(MyTheme.pillRadius)),
               ),
               icon: Icon(icon, size: 18),
               label: FittedBox(

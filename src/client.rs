@@ -2887,6 +2887,18 @@ pub struct LoginConfigHandler {
     pub record_permission: bool,
 }
 
+// Marker for the one-time switch of `show_remote_cursor` to on (see
+// `LoginConfigHandler::initialize`). Stored in the peer options so a later
+// per-peer toggle off is respected.
+const SHOW_REMOTE_CURSOR_DEFAULT_ON_KEY: &str = "nexa-show-remote-cursor-default-on-v1";
+
+/// Whether a peer config that predates the default-on switch should have
+/// `show_remote_cursor` turned on: yes, unless the user explicitly set the
+/// default option to "N".
+fn should_enable_show_remote_cursor(user_default: &str) -> bool {
+    user_default != "N"
+}
+
 impl Deref for LoginConfigHandler {
     type Target = PeerConfig;
 
@@ -2960,7 +2972,30 @@ impl LoginConfigHandler {
         if !login_method.is_empty() && !self.set_login_method(login_method) {
             log::warn!("Failed to initialize login method: {}", login_method);
         }
-        let config = self.load_config();
+        let mut config = self.load_config();
+        // Nexa: the remote cursor stays hidden until the mouse moves, and
+        // moving it on either side must show it on the controlling screen
+        // (mobile or desktop). That needs the host to stream cursor
+        // positions, which it only does when `show_remote_cursor` is on, so
+        // default it on once per peer instead of off. The toolbar toggle
+        // can still turn it off for a peer afterwards.
+        if self.conn_type == ConnType::DEFAULT_CONN
+            && !config
+                .options
+                .contains_key(SHOW_REMOTE_CURSOR_DEFAULT_ON_KEY)
+        {
+            let user_default = crate::ui_interface::get_user_default_option(
+                keys::OPTION_SHOW_REMOTE_CURSOR.to_owned(),
+            );
+            if should_enable_show_remote_cursor(&user_default) {
+                config.show_remote_cursor.v = true;
+            }
+            config.options.insert(
+                SHOW_REMOTE_CURSOR_DEFAULT_ON_KEY.to_owned(),
+                "Y".to_owned(),
+            );
+            config.store(&self.id);
+        }
         self.remember = !config.password.is_empty();
         self.config = config;
 
@@ -3412,7 +3447,11 @@ impl LoginConfigHandler {
         if view_only {
             msg.disable_keyboard = BoolOption::Yes.into();
         }
-        if view_only || self.get_toggle_option("show-remote-cursor") {
+        // Not for view-camera sessions: there is no remote cursor there, and
+        // the host treats the field as out of scope for that session type.
+        if (view_only || self.get_toggle_option("show-remote-cursor"))
+            && !self.conn_type.eq(&ConnType::VIEW_CAMERA)
+        {
             msg.show_remote_cursor = BoolOption::Yes.into();
         }
         if view_only && self.get_toggle_option("show-my-cursor") {
@@ -5826,6 +5865,21 @@ mod auto_login_tests {
 
         assert!(hidden.is_empty());
         assert_eq!(visible, "saved");
+    }
+}
+
+#[cfg(test)]
+mod show_remote_cursor_tests {
+    use super::*;
+
+    #[test]
+    fn remote_cursor_defaults_on_unless_explicitly_disabled() {
+        // Unset and "Y" both turn it on so a mouse move on the host shows
+        // the cursor on the controlling screen; only an explicit "N" in
+        // the default options keeps it off.
+        assert!(should_enable_show_remote_cursor(""));
+        assert!(should_enable_show_remote_cursor("Y"));
+        assert!(!should_enable_show_remote_cursor("N"));
     }
 }
 

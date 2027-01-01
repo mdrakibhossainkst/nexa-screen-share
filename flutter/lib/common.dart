@@ -167,24 +167,24 @@ class ColorThemeExtension extends ThemeExtension<ColorThemeExtension> {
   final Color? divider;
 
   static final light = ColorThemeExtension(
-    border: Color(0xFFCCCCCC),
-    border2: Color(0xFFBBBBBB),
+    border: Color(0xFFCDE8D8),
+    border2: Color(0xFFB9DFC9),
     border3: Colors.black26,
-    highlight: Color(0xFFE5E5E5),
+    highlight: Color(0xFFDFF3E8),
     drag_indicator: Colors.grey[800],
     shadow: Colors.black,
     errorBannerBg: Color(0xFFFDEEEB),
     me: Colors.green,
     toastBg: Colors.black.withOpacity(0.6),
     toastText: Colors.white,
-    divider: Colors.black38,
+    divider: Color(0xFFCDE8D8),
   );
 
   static final dark = ColorThemeExtension(
-    border: Color(0xFF555555),
-    border2: Color(0xFFE5E5E5),
+    border: Color(0xFF2A4A44),
+    border2: Color(0xFF3A5F57),
     border3: Colors.white24,
-    highlight: Color(0xFF3F3F3F),
+    highlight: Color(0xFF1E4238),
     drag_indicator: Colors.grey,
     shadow: Colors.grey,
     errorBannerBg: Color(0xFF470F2D),
@@ -248,16 +248,22 @@ class ColorThemeExtension extends ThemeExtension<ColorThemeExtension> {
 class MyTheme {
   MyTheme._();
 
-  static const Color grayBg = Color(0xFFEFEFF2);
+  static const Color grayBg = Color(0xFFE6F5EC);
   static const Color accent = Color(0xFF2F6BFF);
   static const Color accent50 = Color(0x772F6BFF);
   static const Color accent80 = Color(0xAA2F6BFF);
   static const Color canvasColor = Color(0xFF212121);
-  static const Color border = Color(0xFFCCCCCC);
+  static const Color border = Color(0xFFCDE8D8);
   static const Color idColor = Color(0xFF2F6BFF);
-  // Design 1: white + sky blue, big rounded ID card.
-  static const Color skyCardLight = Color(0xFFD9EAFB);
-  static const Color skyCardDark = Color(0xFF16283F);
+  // Design 3: soft mint + white, pill shapes; logo blue accent unchanged.
+  // (skyCard name kept: existing callers use it for the ID/device card.)
+  static const Color mint = Color(0xFFDFF3E8);
+  static const Color mintSoft = Color(0xFFE6F5EC);
+  static const Color mintBorder = Color(0xFFCDE8D8);
+  static const Color mintDark = Color(0xFF17352C);
+  static const double pillRadius = 999;
+  static const Color skyCardLight = mint;
+  static const Color skyCardDark = mintDark;
   static Color skyCard(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
           ? skyCardDark
@@ -265,14 +271,14 @@ class MyTheme {
   static const Color darkGray = Color.fromARGB(255, 148, 148, 148);
   static const Color cmIdColor = Color(0xFF21790B);
   static const Color dark = Colors.black87;
-  static const Color button = Color(0xFF2C8CFF);
-  static const Color hoverBorder = Color(0xFF999999);
+  static const Color button = accent;
+  static const Color hoverBorder = Color(0xFF9FD3B8);
 
   // ListTile
   static const ListTileThemeData listTileTheme = ListTileThemeData(
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.all(
-        Radius.circular(5),
+        Radius.circular(24),
       ),
     ),
   );
@@ -292,7 +298,7 @@ class MyTheme {
     splashRadius: 0,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.all(
-        Radius.circular(5),
+        Radius.circular(6),
       ),
     ),
   );
@@ -307,7 +313,7 @@ class MyTheme {
     style: TextButton.styleFrom(
       padding: EdgeInsets.symmetric(horizontal: mobileTextButtonPaddingLR),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8.0),
+        borderRadius: BorderRadius.circular(pillRadius),
       ),
     ),
   );
@@ -380,45 +386,80 @@ class MyTheme {
     // https://stackoverflow.com/questions/77537315/after-upgrading-to-flutter-3-16-the-app-bar-background-color-button-size-and
     useMaterial3: false,
     brightness: Brightness.light,
-    hoverColor: Color.fromARGB(255, 224, 224, 224),
-    scaffoldBackgroundColor: Color(0xFFF5F8FF),
-    dialogBackgroundColor: Color(0xFFF5F8FF),
+    hoverColor: mintSoft,
+    scaffoldBackgroundColor: Color(0xFFF7FCF9),
+    dialogBackgroundColor: Colors.white,
     appBarTheme: AppBarTheme(
       shadowColor: Colors.transparent,
+      backgroundColor: Color(0xFFF7FCF9),
+      foregroundColor: Color(0xFF12263A),
+      elevation: 0,
     ),
     dialogTheme: DialogTheme(
       elevation: 15,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18.0),
+        borderRadius: BorderRadius.circular(28.0),
         side: BorderSide(
           width: 1,
-          color: grayBg,
+          color: mintBorder,
         ),
       ),
     ),
     scrollbarTheme: scrollbarTheme,
-    inputDecorationTheme: isDesktop
-        ? InputDecorationTheme(
-            fillColor: grayBg,
-            filled: true,
-            isDense: true,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-            ),
-          )
-        : null,
+    inputDecorationTheme: InputDecorationTheme(
+      fillColor: Colors.white,
+      filled: true,
+      isDense: isDesktop,
+      contentPadding:
+          EdgeInsets.symmetric(horizontal: 18, vertical: isDesktop ? 12 : 14),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(pillRadius),
+        borderSide: BorderSide(color: mintBorder),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(pillRadius),
+        borderSide: BorderSide(color: mintBorder),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(pillRadius),
+        borderSide: BorderSide(color: accent, width: 1.5),
+      ),
+    ),
+    cardTheme: CardTheme(
+      color: Colors.white,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: BorderSide(color: mintBorder),
+      ),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: mintSoft,
+      selectedColor: mint,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(pillRadius),
+        side: BorderSide(color: mintBorder),
+      ),
+    ),
+    bottomNavigationBarTheme: BottomNavigationBarThemeData(
+      backgroundColor: Colors.white,
+      selectedItemColor: accent,
+      unselectedItemColor: darkGray,
+      elevation: 0,
+    ),
     textTheme: const TextTheme(
-        titleLarge: TextStyle(fontSize: 19, color: Colors.black87),
-        titleSmall: TextStyle(fontSize: 14, color: Colors.black87),
-        bodySmall: TextStyle(fontSize: 12, color: Colors.black87, height: 1.25),
+        titleLarge: TextStyle(fontSize: 19, color: Color(0xFF12263A)),
+        titleSmall: TextStyle(fontSize: 14, color: Color(0xFF12263A)),
+        bodySmall:
+            TextStyle(fontSize: 12, color: Color(0xFF12263A), height: 1.25),
         bodyMedium:
-            TextStyle(fontSize: 14, color: Colors.black87, height: 1.25),
+            TextStyle(fontSize: 14, color: Color(0xFF12263A), height: 1.25),
         labelLarge: TextStyle(fontSize: 16.0, color: MyTheme.accent80)),
     cardColor: Colors.white,
-    hintColor: Color(0xFFAAAAAA),
+    hintColor: Color(0xFF8AA79A),
     visualDensity: VisualDensity.adaptivePlatformDensity,
     tabBarTheme: const TabBarTheme(
-      labelColor: Colors.black87,
+      labelColor: Color(0xFF12263A),
     ),
     tooltipTheme: tooltipTheme(),
     splashColor: (isDesktop || isWebDesktop) ? Colors.transparent : null,
@@ -429,7 +470,7 @@ class MyTheme {
             style: TextButton.styleFrom(
               splashFactory: NoSplash.splashFactory,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18.0),
+                borderRadius: BorderRadius.circular(pillRadius),
               ),
             ),
           )
@@ -437,17 +478,22 @@ class MyTheme {
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
         backgroundColor: MyTheme.accent,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        padding: EdgeInsets.symmetric(horizontal: 22, vertical: 12),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8.0),
+          borderRadius: BorderRadius.circular(pillRadius),
         ),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        backgroundColor: grayBg,
-        foregroundColor: Colors.black87,
+        backgroundColor: Colors.white,
+        foregroundColor: Color(0xFF12263A),
+        side: BorderSide(color: mintBorder),
+        padding: EdgeInsets.symmetric(horizontal: 22, vertical: 12),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8.0),
+          borderRadius: BorderRadius.circular(pillRadius),
         ),
       ),
     ),
@@ -459,15 +505,15 @@ class MyTheme {
         style:
             MenuStyle(backgroundColor: MaterialStatePropertyAll(Colors.white))),
     colorScheme: ColorScheme.light(
-        primary: accent, secondary: accent, background: Color(0xFFF5F8FF)),
+        primary: accent,
+        secondary: Color(0xFF22A06B),
+        surface: Colors.white,
+        background: Color(0xFFF7FCF9)),
     popupMenuTheme: PopupMenuThemeData(
         color: Colors.white,
         shape: RoundedRectangleBorder(
-          side: BorderSide(
-              color: (isDesktop || isWebDesktop)
-                  ? Color(0xFFECECEC)
-                  : Colors.transparent),
-          borderRadius: BorderRadius.all(Radius.circular(8.0)),
+          side: BorderSide(color: mintBorder),
+          borderRadius: BorderRadius.all(Radius.circular(20.0)),
         )),
   ).copyWith(
     extensions: <ThemeExtension<dynamic>>[
@@ -478,33 +524,67 @@ class MyTheme {
   static ThemeData darkTheme = ThemeData(
     useMaterial3: false,
     brightness: Brightness.dark,
-    hoverColor: Color.fromARGB(255, 45, 46, 53),
-    scaffoldBackgroundColor: Color(0xFF0B1220),
-    dialogBackgroundColor: Color(0xFF0B1220),
+    hoverColor: Color(0xFF1E4238),
+    scaffoldBackgroundColor: Color(0xFF0C2126),
+    dialogBackgroundColor: Color(0xFF122E33),
     appBarTheme: AppBarTheme(
       shadowColor: Colors.transparent,
+      backgroundColor: Color(0xFF0C2126),
+      foregroundColor: Colors.white,
+      elevation: 0,
     ),
     dialogTheme: DialogTheme(
       elevation: 15,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18.0),
+        borderRadius: BorderRadius.circular(28.0),
         side: BorderSide(
           width: 1,
-          color: Color(0xFF24252B),
+          color: Color(0xFF2A4A44),
         ),
       ),
     ),
     scrollbarTheme: scrollbarThemeDark,
-    inputDecorationTheme: (isDesktop || isWebDesktop)
-        ? InputDecorationTheme(
-            fillColor: Color(0xFF24252B),
-            filled: true,
-            isDense: true,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-            ),
-          )
-        : null,
+    inputDecorationTheme: InputDecorationTheme(
+      fillColor: mintDark,
+      filled: true,
+      isDense: isDesktop || isWebDesktop,
+      contentPadding: EdgeInsets.symmetric(
+          horizontal: 18, vertical: (isDesktop || isWebDesktop) ? 12 : 14),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(pillRadius),
+        borderSide: BorderSide(color: Color(0xFF2A4A44)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(pillRadius),
+        borderSide: BorderSide(color: Color(0xFF2A4A44)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(pillRadius),
+        borderSide: BorderSide(color: accent, width: 1.5),
+      ),
+    ),
+    cardTheme: CardTheme(
+      color: Color(0xFF15332E),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: BorderSide(color: Color(0xFF2A4A44)),
+      ),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: mintDark,
+      selectedColor: Color(0xFF1E4238),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(pillRadius),
+        side: BorderSide(color: Color(0xFF2A4A44)),
+      ),
+    ),
+    bottomNavigationBarTheme: BottomNavigationBarThemeData(
+      backgroundColor: Color(0xFF122E33),
+      selectedItemColor: accent,
+      unselectedItemColor: Colors.white60,
+      elevation: 0,
+    ),
     textTheme: const TextTheme(
       titleLarge: TextStyle(fontSize: 19),
       titleSmall: TextStyle(fontSize: 14),
@@ -516,7 +596,7 @@ class MyTheme {
         color: accent80,
       ),
     ),
-    cardColor: Color(0xFF16233C),
+    cardColor: Color(0xFF15332E),
     visualDensity: VisualDensity.adaptivePlatformDensity,
     tabBarTheme: const TabBarTheme(
       labelColor: Colors.white70,
@@ -532,7 +612,7 @@ class MyTheme {
               disabledForegroundColor: Colors.white70,
               foregroundColor: Colors.white70,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18.0),
+                borderRadius: BorderRadius.circular(pillRadius),
               ),
             ),
           )
@@ -543,19 +623,22 @@ class MyTheme {
         foregroundColor: Colors.white,
         disabledForegroundColor: Colors.white70,
         disabledBackgroundColor: Colors.white10,
+        elevation: 0,
+        padding: EdgeInsets.symmetric(horizontal: 22, vertical: 12),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8.0),
+          borderRadius: BorderRadius.circular(pillRadius),
         ),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        backgroundColor: Color(0xFF24252B),
-        side: BorderSide(color: Colors.white12, width: 0.5),
+        backgroundColor: mintDark,
+        side: BorderSide(color: Color(0xFF2A4A44), width: 0.5),
         disabledForegroundColor: Colors.white70,
         foregroundColor: Colors.white70,
+        padding: EdgeInsets.symmetric(horizontal: 22, vertical: 12),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8.0),
+          borderRadius: BorderRadius.circular(pillRadius),
         ),
       ),
     ),
@@ -565,17 +648,19 @@ class MyTheme {
     listTileTheme: listTileTheme,
     menuBarTheme: MenuBarThemeData(
         style: MenuStyle(
-            backgroundColor: MaterialStatePropertyAll(Color(0xFF121212)))),
+            backgroundColor: MaterialStatePropertyAll(Color(0xFF122E33)))),
     colorScheme: ColorScheme.dark(
       primary: accent,
-      secondary: accent,
-      background: Color(0xFF0B1220),
+      secondary: Color(0xFF3ECF8E),
+      surface: Color(0xFF15332E),
+      background: Color(0xFF0C2126),
     ),
     popupMenuTheme: PopupMenuThemeData(
+        color: Color(0xFF15332E),
         shape: RoundedRectangleBorder(
-      side: BorderSide(color: Colors.white24),
-      borderRadius: BorderRadius.all(Radius.circular(8.0)),
-    )),
+          side: BorderSide(color: Color(0xFF2A4A44)),
+          borderRadius: BorderRadius.all(Radius.circular(20.0)),
+        )),
   ).copyWith(
     extensions: <ThemeExtension<dynamic>>[
       ColorThemeExtension.dark,
@@ -1328,7 +1413,7 @@ Color? _msgboxColor(String type) {
   if (type.contains("error") || type == "re-input-password") {
     return Color(0xFFE04F5F);
   }
-  return Color(0xFF2C8CFF);
+  return MyTheme.accent;
 }
 
 Widget msgboxIcon(String type) {

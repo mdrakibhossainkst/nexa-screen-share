@@ -32,7 +32,7 @@ class DesktopHomePage extends StatefulWidget {
   State<DesktopHomePage> createState() => _DesktopHomePageState();
 }
 
-const borderColor = Color(0xFF2F65BA);
+const borderColor = Color(0xFFCDE8D8);
 
 class _DesktopHomePageState extends State<DesktopHomePage>
     with AutomaticKeepAliveClientMixin, WidgetsBindingObserver {
@@ -192,7 +192,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       padding: const EdgeInsets.only(left: 14, right: 8, top: 6, bottom: 6),
       decoration: BoxDecoration(
         color: MyTheme.skyCard(context),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(28),
       ),
       height: 76,
       child: Row(
@@ -201,7 +201,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         children: [
           Container(
             width: 2,
-            decoration: const BoxDecoration(color: MyTheme.accent),
+            decoration: BoxDecoration(
+                color: MyTheme.accent,
+                borderRadius: BorderRadius.circular(MyTheme.pillRadius)),
           ).marginOnly(top: 5),
           Expanded(
             child: Padding(
@@ -304,7 +306,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       padding: EdgeInsets.only(left: 14, right: 4, top: 10, bottom: 6),
       decoration: BoxDecoration(
         color: MyTheme.skyCard(context),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(28),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -313,7 +315,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           Container(
             width: 2,
             height: 52,
-            decoration: BoxDecoration(color: MyTheme.accent),
+            decoration: BoxDecoration(
+                color: MyTheme.accent,
+                borderRadius: BorderRadius.circular(MyTheme.pillRadius)),
           ),
           Expanded(
             child: Padding(

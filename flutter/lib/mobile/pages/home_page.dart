@@ -79,7 +79,19 @@ class HomePageState extends State<HomePage> {
             title: appTitle(),
             actions: _pages.elementAt(_selectedIndex).appBarActions,
           ),
-          bottomNavigationBar: BottomNavigationBar(
+          bottomNavigationBar: Container(
+            margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            decoration: BoxDecoration(
+              color: Theme.of(context).cardColor,
+              borderRadius: BorderRadius.circular(MyTheme.pillRadius),
+              border: Border.all(
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? const Color(0xFF2A4A44)
+                      : MyTheme.mintBorder),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(MyTheme.pillRadius),
+              child: BottomNavigationBar(
             key: navigationBarKey,
             items: _pages
                 .map((page) =>
@@ -87,6 +99,8 @@ class HomePageState extends State<HomePage> {
                 .toList(),
             currentIndex: _selectedIndex,
             type: BottomNavigationBarType.fixed,
+            backgroundColor: Colors.transparent,
+            elevation: 0,
             selectedItemColor: MyTheme.accent, //
             unselectedItemColor: MyTheme.darkGray,
             onTap: (index) => setState(() {
@@ -101,6 +115,8 @@ class HomePageState extends State<HomePage> {
                 }
               }
             }),
+              ),
+            ),
           ),
           body: _pages.elementAt(_selectedIndex),
         ));

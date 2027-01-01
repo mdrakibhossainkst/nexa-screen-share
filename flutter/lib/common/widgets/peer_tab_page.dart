@@ -170,7 +170,7 @@ class _PeerTabPageState extends State<PeerTabPage>
                             ? (selected ? decoBorder : deco)
                             : (selected ? decoBorder : null)),
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 5),
+                            horizontal: 14, vertical: 7),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [

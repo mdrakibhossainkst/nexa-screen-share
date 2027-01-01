@@ -48,8 +48,8 @@ class _PeerCard extends StatefulWidget {
 class _PeerCardState extends State<_PeerCard>
     with AutomaticKeepAliveClientMixin {
   var _menuPos = RelativeRect.fill;
-  final double _cardRadius = 16;
-  final double _tileRadius = 5;
+  final double _cardRadius = 24;
+  final double _tileRadius = 18;
   final double _borderWidth = 2;
 
   @override
@@ -89,8 +89,11 @@ class _PeerCardState extends State<_PeerCard>
         color: Theme.of(context).cardColor,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: MyTheme.accent.withOpacity(0.14)),
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? const Color(0xFF2A4A44)
+                  : MyTheme.mintBorder),
         ),
         margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
         child: gestureDetector(
