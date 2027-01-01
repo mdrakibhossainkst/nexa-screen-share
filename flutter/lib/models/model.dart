@@ -1439,13 +1439,22 @@ class FfiModel with ChangeNotifier {
       // After reconnecting, restore the last selected monitor once the canvas is ready.
       // Switching earlier can offset the view if the monitor sizes differ.
       // New monitor windows keep their selection in currentDisplay.
-      final last = lastUserDisplay ?? _pi.currentDisplay;
+      // Fall back to the display choice saved for this peer on this device
+      // (single display, or all displays side by side) so it is remembered
+      // across connections, not only across reconnects.
+      final savedDisplay = int.tryParse(bind.mainGetPeerOptionSync(
+          id: peerId, key: 'nexa-display-selection'));
+      final singleSession = connType == null ||
+          bind.peerGetSessionsCount(id: peerId, connType: connType.index) <= 1;
+      final last = lastUserDisplay ??
+          (singleSession ? savedDisplay : null) ??
+          _pi.currentDisplay;
       pendingMonitorRestore = (!isCache &&
               last != currentDisplay &&
               bind.sessionGetUseAllMyDisplaysForTheRemoteSession(
                       sessionId: sessionId) !=
                   'Y' &&
-              ((last == kAllDisplayValue && _pi.displays.isNotEmpty) ||
+              ((last == kAllDisplayValue && _pi.displays.length > 1) ||
                   (last >= 0 && last < _pi.displays.length)))
           ? last
           : null;

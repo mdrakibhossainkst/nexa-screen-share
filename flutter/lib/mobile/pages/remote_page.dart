@@ -1307,8 +1307,9 @@ void showOptions(
     displays.add(Padding(padding: const EdgeInsets.only(top: 8), child: image));
   }
   final privacyModeState = PrivacyModeState.find(id);
+  // Show the display switcher also while all displays are shown together,
+  // so the user can go back to a single display (and vice versa).
   if (pi.displays.length > 1 &&
-      pi.currentDisplay != kAllDisplayValue &&
       (privacyModeState.isEmpty ||
           allowDisplaySwitchInPrivacyMode(pi, privacyModeState.value))) {
     final cur = pi.currentDisplay;
@@ -1316,31 +1317,37 @@ void showOptions(
     final isDarkTheme = MyTheme.currentThemeMode() == ThemeMode.dark;
     final numColorSelected = Colors.white;
     final numColorUnselected = isDarkTheme ? Colors.grey : Colors.black87;
-    // We can't use `Theme.of(context).primaryColor` here, the color is:
-    // - light theme: 0xff2196f3 (Colors.blue)
-    // - dark theme: 0xff212121 (the canvas color?)
-    final numBgSelected =
-        Theme.of(context).colorScheme.primary.withOpacity(0.6);
-    for (var i = 0; i < pi.displays.length; ++i) {
-      children.add(InkWell(
+    Widget displayButton(int i, String label, double width) {
+      final selected = i == cur;
+      return InkWell(
           onTap: () {
-            if (i == cur) return;
+            if (selected) return;
             openMonitorInTheSameTab(i, gFFI, pi);
             gFFI.dialogManager.dismissAll();
           },
           child: Ink(
-              width: 40,
-              height: 40,
+              width: width,
+              height: 42,
               decoration: BoxDecoration(
-                  border: Border.all(color: Theme.of(context).hintColor),
-                  borderRadius: BorderRadius.circular(2),
-                  color: i == cur ? numBgSelected : null),
+                  border: Border.all(
+                      color: selected
+                          ? MyTheme.accent
+                          : Theme.of(context).hintColor),
+                  borderRadius: BorderRadius.circular(10),
+                  color: selected ? MyTheme.accent : null),
               child: Center(
-                  child: Text((i + 1).toString(),
+                  child: Text(label,
                       style: TextStyle(
-                          color:
-                              i == cur ? numColorSelected : numColorUnselected,
-                          fontWeight: FontWeight.bold))))));
+                          color: selected
+                              ? numColorSelected
+                              : numColorUnselected,
+                          fontWeight: FontWeight.bold)))));
+    }
+
+    // All displays side by side in one view.
+    children.add(displayButton(kAllDisplayValue, translate('All'), 64));
+    for (var i = 0; i < pi.displays.length; ++i) {
+      children.add(displayButton(i, (i + 1).toString(), 42));
     }
     displays.add(Padding(
         padding: const EdgeInsets.only(top: 8),

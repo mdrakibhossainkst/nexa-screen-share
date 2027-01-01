@@ -3438,6 +3438,12 @@ openMonitorInTheSameTab(int i, FFI ffi, PeerInfo pi,
     ffi.ffiModel.lastUserDisplay = i;
     ffi.ffiModel.cancelPendingRestoreTimer();
     ffi.ffiModel.pendingMonitorRestore = null;
+    // Remember this peer's display choice (single display or all displays
+    // side by side) on this device, restored on the next connection.
+    if (ffi.id.isNotEmpty) {
+      bind.mainSetPeerOption(
+          id: ffi.id, key: 'nexa-display-selection', value: i.toString());
+    }
   }
   final displays = i == kAllDisplayValue
       ? List.generate(pi.displays.length, (index) => index)
@@ -3966,12 +3972,15 @@ Widget buildNexaAboutBlock(BuildContext context, {String? version}) {
         ],
       ),
       link('Report a problem', 'https://nexasoftwarehub.pages.dev/api/report'),
-      link('Website', 'https://nexascreenshare.pages.dev/'),
-      link('Privacy Statement', 'https://nexascreenshare.pages.dev/privacy'),
       const SizedBox(height: 8),
-      const Text('Based on RustDesk — open source under AGPL-3.0'),
-      link('AGPL-3.0 License',
-          'https://www.gnu.org/licenses/agpl-3.0.html'),
+      Text('Based on RustDesk — open source under AGPL-3.0',
+          style: TextStyle(
+              fontSize: 12,
+              color: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.color
+                  ?.withOpacity(0.6))),
     ],
   );
 }

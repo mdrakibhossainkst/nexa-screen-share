@@ -140,7 +140,9 @@ void runMainApp(bool startService) async {
     gFFI.serverModel.startService();
   }
   await Future.wait([gFFI.abModel.loadCache(), gFFI.groupModel.loadCache()]);
-  gFFI.userModel.refreshCurrentUser();
+  // Nexa Screen Share has no account login (ID + password only), so the
+  // current-user / address-book / group refresh is not run at startup.
+  // Recent devices, favorites and settings stay stored on this device.
   runApp(App());
 
   bool? alwaysOnTop;
@@ -180,7 +182,9 @@ void runMobileApp() async {
   if (isAndroid) platformFFI.syncAndroidServiceAppDirConfigPath();
   draggablePositions.load();
   await Future.wait([gFFI.abModel.loadCache(), gFFI.groupModel.loadCache()]);
-  gFFI.userModel.refreshCurrentUser();
+  // Nexa Screen Share has no account login (ID + password only), so the
+  // current-user / address-book / group refresh is not run at startup.
+  // Recent devices, favorites and settings stay stored on this device.
   runApp(App());
   await initUniLinks();
 }

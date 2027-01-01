@@ -990,17 +990,33 @@ class _MonitorCycle {
   int get _current => CurrentDisplayState.find(id).value;
   bool get _inRange => _current >= 0 && _current < total;
 
+  bool get _isAll => _current == kAllDisplayValue;
   String get label => _inRange ? '${_current + 1}' : '*';
-  String get tooltip => '${translate('Switch display')} ($label/$total)';
+  String get tooltip => _isAll
+      ? '${translate('Switch display')} (${translate('All monitors')})'
+      : '${translate('Switch display')} ($label/$total)';
 
   void next() {
     final t = total;
     if (t < 2) return;
-    final from = _inRange ? _current : -1;
-    final target = (from + 1) % t;
     final isChooseDisplayToOpenInNewWindow = _pi.isSupportMultiDisplay &&
         bind.sessionGetDisplaysAsIndividualWindows(sessionId: ffi.sessionId) ==
             'Y';
+    // Cycle 1 -> 2 -> ... -> All displays side by side -> 1, so all
+    // displays together is reachable from this one button too. In
+    // individual-windows mode each display opens in its own window, so
+    // the All stop is skipped there (it stays in the Select Monitor menu).
+    final int target;
+    if (isChooseDisplayToOpenInNewWindow) {
+      final from = _inRange ? _current : -1;
+      target = (from + 1) % t;
+    } else if (_isAll) {
+      target = 0;
+    } else if (_inRange && _current < t - 1) {
+      target = _current + 1;
+    } else {
+      target = kAllDisplayValue;
+    }
     if (isChooseDisplayToOpenInNewWindow) {
       openMonitorInNewTabOrWindow(target, ffi.id, _pi);
     } else {
@@ -1170,7 +1186,7 @@ class _MonitorMenu extends StatelessWidget {
             tooltip: isMulti
                 ? ''
                 : isAllMonitors
-                    ? 'All monitors'
+                    ? translate('All monitors')
                     : '#{${i + 1}} monitor',
             hMargin: isMulti ? null : 6,
             vMargin: isMulti ? null : 12,

@@ -146,17 +146,16 @@ class _PeerTabPageState extends State<PeerTabPage>
         children: model.visibleEnabledOrderedIndexs.map((t) {
           final selected = model.currentTab == t;
           final color = selected
-              ? MyTheme.tabbar(context).selectedTextColor
+              ? MyTheme.accent
               : MyTheme.tabbar(context).unSelectedTextColor
             ?..withOpacity(0.5);
           final hover = false.obs;
           final deco = BoxDecoration(
               color: Theme.of(context).colorScheme.background,
-              borderRadius: BorderRadius.circular(6));
+              borderRadius: BorderRadius.circular(999));
           final decoBorder = BoxDecoration(
-              border: Border(
-            bottom: BorderSide(width: 2, color: color!),
-          ));
+              color: MyTheme.skyCard(context),
+              borderRadius: BorderRadius.circular(999));
           counter += 1;
           return ReorderableDragStartListener(
               key: ValueKey(t),
@@ -170,9 +169,27 @@ class _PeerTabPageState extends State<PeerTabPage>
                         decoration: (hover.value
                             ? (selected ? decoBorder : deco)
                             : (selected ? decoBorder : null)),
-                        child: Icon(model.tabIcon(t), color: color)
-                            .paddingSymmetric(horizontal: 4),
-                      ).paddingSymmetric(horizontal: 4),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 5),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(model.tabIcon(t), color: color, size: 18),
+                            if (isMobile)
+                              Text(
+                                t == PeerTabIndex.recent.index
+                                    ? translate('Recent')
+                                    : model.tabTooltip(t),
+                                style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: selected
+                                        ? FontWeight.bold
+                                        : FontWeight.normal,
+                                    color: color),
+                              ).paddingOnly(left: 5),
+                          ],
+                        ),
+                      ).paddingSymmetric(horizontal: 3),
                       onTap: isOptionFixed(kOptionPeerTabIndex)
                           ? null
                           : () async {
@@ -462,7 +479,7 @@ class _PeerTabPageState extends State<PeerTabPage>
       addressbooks.remove(gFFI.abModel.currentName.value);
     }
     return Offstage(
-      offstage: !gFFI.userModel.isLogin || addressbooks.isEmpty,
+      offstage: true, // no account login in Nexa Screen Share
       child: _hoverAction(
         context: context,
         toolTip: translate('Add to address book'),
@@ -479,7 +496,7 @@ class _PeerTabPageState extends State<PeerTabPage>
   Widget editSelectionTags() {
     final model = Provider.of<PeerTabModel>(context);
     return Offstage(
-      offstage: !gFFI.userModel.isLogin ||
+      offstage: true ||
           model.currentTab != PeerTabIndex.ab.index ||
           gFFI.abModel.currentAbTags.isEmpty,
       child: _hoverAction(
@@ -568,7 +585,7 @@ class _PeerTabPageState extends State<PeerTabPage>
 
   bool _showWebConsole(PeerTabModel model) =>
       model.currentTab == PeerTabIndex.ab.index &&
-      gFFI.userModel.isLogin &&
+      false &&
       !gFFI.abModel.legacyMode.value &&
       gFFI.abModel.current.canWrite();
 
