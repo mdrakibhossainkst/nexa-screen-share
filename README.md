@@ -33,23 +33,23 @@
 ## Screenshots
 
 <p align="center">
-  <img src="screenshots/windows.png" width="720" alt="Nexa Screen Share 0.2.0 on Windows">
+  <img src="screenshots/windows.png" width="720" alt="Nexa Screen Share 0.2.1 on Windows">
 </p>
 
 <p align="center">
-  <img src="screenshots/mac.png" width="720" alt="Nexa Screen Share 0.2.0 on Mac">
+  <img src="screenshots/mac.png" width="720" alt="Nexa Screen Share 0.2.1 on Mac">
 </p>
 
 ## Download
 
-Latest version: **0.2.0** — get it from the
+Latest version: **0.2.1** — get it from the
 [website](https://nexascreenshare.pages.dev/) or from
 [GitHub Releases](https://github.com/mdrakibhossainkst/nexa-screen-share/releases):
 
-- Android — `Nexa-Screen-Share-0.2.0-universal.apk`
-- Windows — `Nexa-Screen-Share-0.2.0-Windows-x86_64.msi` (installer) or
-  `Nexa-Screen-Share-0.2.0-Windows-x86_64.exe` (portable)
-- Mac — `Nexa-Screen-Share-0.2.0-Mac-Universal.dmg` (Apple Silicon + Intel)
+- Android — `Nexa-Screen-Share-0.2.1-universal.apk`
+- Windows — `Nexa-Screen-Share-0.2.1-Windows-x86_64.msi` (installer) or
+  `Nexa-Screen-Share-0.2.1-Windows-x86_64.exe` (portable)
+- Mac — `Nexa-Screen-Share-0.2.1-Mac-Universal.dmg` (Apple Silicon + Intel)
 
 ## Report a problem
 
