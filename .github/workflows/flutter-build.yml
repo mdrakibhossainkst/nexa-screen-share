@@ -1493,7 +1493,22 @@ jobs:
           hdiutil detach ./mnt-x64 || true
           hdiutil detach ./mnt-arm || true
           mv ./universal.app "Nexa Screen Share.app"
-          codesign --force --deep --sign - "Nexa Screen Share.app" || true
+          # Sign with the permanent Nexa self-signed certificate, NOT ad-hoc.
+          # Ad-hoc signing changes the code identity every build, so macOS
+          # TCC (Screen Recording / Accessibility) permission granted to one
+          # build does not apply to the next: the toggle looks on but the
+          # screen never reaches the phone. A stable certificate keeps the
+          # designated requirement identical across versions.
+          echo "${{ secrets.NEXA_MAC_P12_BASE64 }}" | base64 --decode > /tmp/nexa-mac.p12
+          security create-keychain -p nexa-build /tmp/nexa-build.keychain
+          security unlock-keychain -p nexa-build /tmp/nexa-build.keychain
+          security import /tmp/nexa-mac.p12 -k /tmp/nexa-build.keychain -P "${{ secrets.NEXA_MAC_P12_PASSWORD }}" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k nexa-build /tmp/nexa-build.keychain
+          security list-keychains -d user -s /tmp/nexa-build.keychain $(security list-keychains -d user | tr -d '"')
+          codesign --force --deep --options runtime --entitlements flutter/macos/Runner/Release.entitlements --sign "Nexa Software Hub" --keychain /tmp/nexa-build.keychain "Nexa Screen Share.app"
+          codesign --verify --deep --strict --verbose=2 "Nexa Screen Share.app"
+          codesign -d -r- "Nexa Screen Share.app" 2>&1 | tee /tmp/designated-requirement.txt
+          grep -q "certificate leaf" /tmp/designated-requirement.txt || { echo "::error::Designated requirement has no certificate leaf - TCC permission would break on update"; exit 1; }
           lipo -info "Nexa Screen Share.app/Contents/MacOS/Nexa Screen Share" || true
           rm -rf dmg-staging
           mkdir dmg-staging
