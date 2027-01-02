@@ -20,9 +20,19 @@
 # the 1x PNG next to this file.
 
 import os.path
+import subprocess
+import sys
 
 application = defines["app"]  # noqa: F821 - injected by dmgbuild
 appname = os.path.basename(application.rstrip("/"))
+
+# Strip Finder detritus (xattrs/resource forks) from the app before it is
+# packaged: the Universal DMG job copies this app out of the per-arch DMG
+# and codesigns it, and codesign rejects bundles carrying FinderInfo
+# ("resource fork, Finder information, or similar detritus not allowed",
+# run 148 attempt 2).
+if sys.platform == "darwin":
+    subprocess.run(["xattr", "-cr", application], check=False)
 
 # .. Basics ...................................................................
 
@@ -30,7 +40,11 @@ format = "UDZO"  # zlib-compressed, same format create-dmg produced
 filesystem = "HFS+"
 files = [application]
 symlinks = {"Applications": "/Applications"}
-hide_extensions = [appname]
+# No hide_extensions here: dmgbuild implements it by writing a FinderInfo
+# xattr onto the app inside the DMG, which then breaks codesign in the
+# Universal DMG job (see above). This per-arch DMG is only an intermediate;
+# the shipped Universal DMG hides the extension via create-dmg instead.
+hide_extensions = []
 
 # Where to put the icons. These are icon CENTRES in window points and must
 # stay in sync with res/dmg-background.png: the two cards are drawn around
