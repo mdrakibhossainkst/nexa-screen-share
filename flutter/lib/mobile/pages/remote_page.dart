@@ -1247,12 +1247,62 @@ class ImagePaint extends StatelessWidget {
   }
 }
 
-class CursorPaint extends StatelessWidget {
-  late final String id;
+/// Remote cursor overlay. Like AnyDesk, the cursor is hidden while
+/// the mouse is still and appears as soon as it moves, hiding again
+/// after a short idle time.
+class CursorPaint extends StatefulWidget {
+  final String id;
   CursorPaint(this.id);
 
   @override
+  State<CursorPaint> createState() => _CursorPaintState();
+}
+
+class _CursorPaintState extends State<CursorPaint> {
+  static const _idleHide = Duration(milliseconds: 2500);
+  CursorModel? _cursor;
+  double? _lastX;
+  double? _lastY;
+  bool _visible = false;
+  Timer? _hideTimer;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final m = Provider.of<CursorModel>(context, listen: false);
+    if (!identical(m, _cursor)) {
+      _cursor?.removeListener(_onCursorChanged);
+      _cursor = m;
+      _lastX = m.x;
+      _lastY = m.y;
+      m.addListener(_onCursorChanged);
+    }
+  }
+
+  void _onCursorChanged() {
+    final m = _cursor;
+    if (m == null || (m.x == _lastX && m.y == _lastY)) return;
+    _lastX = m.x;
+    _lastY = m.y;
+    _hideTimer?.cancel();
+    if (!_visible && mounted) {
+      setState(() => _visible = true);
+    }
+    _hideTimer = Timer(_idleHide, () {
+      if (mounted) setState(() => _visible = false);
+    });
+  }
+
+  @override
+  void dispose() {
+    _hideTimer?.cancel();
+    _cursor?.removeListener(_onCursorChanged);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (!_visible) return const Offstage();
     final m = Provider.of<CursorModel>(context);
     final c = Provider.of<CanvasModel>(context);
     final ffiModel = Provider.of<FfiModel>(context);
@@ -1270,7 +1320,7 @@ class CursorPaint extends StatelessWidget {
     if (preForbiddenCursor.image != null &&
         !ffiModel.viewOnly &&
         !ffiModel.keyboard &&
-        !ShowRemoteCursorState.find(id).value) {
+        !ShowRemoteCursorState.find(widget.id).value) {
       image = preForbiddenCursor.image;
       hotx = preForbiddenCursor.image!.width / 2;
       hoty = preForbiddenCursor.image!.height / 2;

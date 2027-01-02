@@ -474,6 +474,13 @@ class ServerInfo extends StatelessWidget {
               .marginOnly(right: iconMarginRight),
           Expanded(child: Text(translate('not_ready_status')))
         ]);
+      } else if (!serverModel.mediaOk) {
+        return Row(children: [
+          const Icon(Icons.warning_amber_sharp,
+                  color: colorNegative, size: iconSize)
+              .marginOnly(right: iconMarginRight),
+          Expanded(child: Text(translate('not_ready_status')))
+        ]);
       } else if (serverModel.connectStatus == 0) {
         return Row(children: [
           SizedBox(width: 20, height: 20, child: CircularProgressIndicator())

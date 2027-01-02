@@ -202,11 +202,14 @@ class ServerModel with ChangeNotifier {
   /// audio true by default (if permission on) (false default < Android 10)
   /// file true by default (if permission on)
   checkAndroidPermission() async {
-    // audio
+    // audio: a missing RECORD_AUDIO permission must not be saved as
+    // enable-audio=N, otherwise sound stays off for good even after the
+    // user later grants the permission. The option is only changed by
+    // the user's own Audio Capture toggle (or by granting the
+    // permission on the Share path, see ensureAudioPermissionForShare).
     if (androidVersion < 30 ||
         !await AndroidPermissionManager.check(kRecordAudio)) {
       _audioOk = false;
-      bind.mainSetOption(key: kOptionEnableAudio, value: "N");
     } else {
       final audioOption = await bind.mainGetOption(key: kOptionEnableAudio);
       _audioOk = audioOption != 'N';
@@ -294,6 +297,60 @@ class ServerModel with ChangeNotifier {
     }
   }
 
+  /// Ask for RECORD_AUDIO on the Share path so the desktop can hear
+  /// this phone. Granting it turns audio capture on; denying it leaves
+  /// the saved option untouched (never writes enable-audio=N).
+  Future<void> ensureAudioPermissionForShare() async {
+    if (!isAndroid || androidVersion < 30) return;
+    if (await AndroidPermissionManager.check(kRecordAudio)) {
+      final audioOption = await bind.mainGetOption(key: kOptionEnableAudio);
+      _audioOk = audioOption != 'N';
+      notifyListeners();
+      return;
+    }
+    final granted = await AndroidPermissionManager.request(kRecordAudio);
+    if (granted) {
+      _audioOk = true;
+      await bind.mainSetOption(
+          key: kOptionEnableAudio, value: defaultOptionYes);
+    } else {
+      _audioOk = false;
+    }
+    notifyListeners();
+  }
+
+  /// One-tap Share: start the screen-share service (screen capture +
+  /// audio permission), then, once capture is actually running, guide
+  /// the user to Input Control (Accessibility) if it is still off, so
+  /// the desktop can both see and control this phone.
+  Future<void> startShareWithInput() async {
+    final wasMediaOk = _mediaOk;
+    if (!_mediaOk) {
+      if (_isStart) {
+        // Service is up but capture is not (e.g. projection was
+        // denied): run the start path again instead of offering Stop.
+        await ensureAudioPermissionForShare();
+        await startService();
+      } else {
+        await toggleService();
+      }
+      // Wait for the screen-capture grant to land (system prompt).
+      // Bail out if the user cancelled: stopService clears _isStart.
+      for (var i = 0; i < 200 && !_mediaOk && _isStart; i++) {
+        await Future.delayed(const Duration(milliseconds: 300));
+      }
+    }
+    if (wasMediaOk) {
+      // Capture was already running: still ask for audio permission
+      // here if it is missing, so sound works from the next
+      // connection. (A fresh start already asked in toggleService.)
+      await ensureAudioPermissionForShare();
+    }
+    if (_mediaOk && !_inputOk) {
+      await toggleInput();
+    }
+  }
+
   toggleAudio() async {
     if (clients.any((c) => !c.disconnected)) {
       await showClientsMayNotBeChangedAlert(parent.target);
@@ -331,7 +388,7 @@ class ServerModel with ChangeNotifier {
     notifyListeners();
   }
 
-  toggleInput() async {
+  Future<void> toggleInput() async {
     if (clients.any((c) => !c.disconnected)) {
       await showClientsMayNotBeChangedAlert(parent.target);
     }
@@ -376,7 +433,7 @@ class ServerModel with ChangeNotifier {
   }
 
   /// Toggle the screen sharing service.
-  toggleService() async {
+  Future<void> toggleService() async {
     if (_isStart) {
       final res = await parent.target?.dialogManager
           .show<bool>((setState, close, context) {
@@ -410,6 +467,9 @@ class ServerModel with ChangeNotifier {
         }
       }
       await checkRequestNotificationPermission();
+      // Sound for the connecting desktop: ask RECORD_AUDIO here, on
+      // the Share path, not only from the Audio Capture toggle.
+      await ensureAudioPermissionForShare();
       if (bind.mainGetLocalOption(key: kOptionDisableFloatingWindow) != 'Y') {
         await checkFloatingWindowPermission();
       }
@@ -433,7 +493,7 @@ class ServerModel with ChangeNotifier {
         );
       });
       if (res == true) {
-        startService();
+        await startService();
       }
     }
   }

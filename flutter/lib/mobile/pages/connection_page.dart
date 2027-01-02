@@ -119,11 +119,9 @@ class _ConnectionPageState extends State<ConnectionPage> {
     // If the service already runs but input control is off, guide the
     // user to enable it so the desktop can also control this phone.
     await Future.delayed(const Duration(milliseconds: 350));
-    if (!gFFI.serverModel.isStart) {
-      gFFI.serverModel.toggleService();
-    } else if (!gFFI.serverModel.inputOk) {
-      gFFI.serverModel.toggleInput();
-    }
+    // One tap: service (screen capture + audio) and then Input
+    // Control (Accessibility) if it is still off.
+    await gFFI.serverModel.startShareWithInput();
   }
 
   @override
@@ -189,7 +187,11 @@ class _ConnectionPageState extends State<ConnectionPage> {
           child: Consumer<ServerModel>(
             builder: (context, serverModel, child) {
               final running = serverModel.isStart;
-              final ready = running && serverModel.connectStatus == 1;
+              // Ready only when screen capture is actually running;
+              // a started service without media permission is not ready.
+              final ready = running &&
+                  serverModel.mediaOk &&
+                  serverModel.connectStatus == 1;
               final statusColor = !running
                   ? Colors.redAccent
                   : ready
@@ -199,7 +201,8 @@ class _ConnectionPageState extends State<ConnectionPage> {
                   ? translate('Service is not running')
                   : ready
                       ? translate('Ready')
-                      : serverModel.connectStatus == -1
+                      : !serverModel.mediaOk ||
+                              serverModel.connectStatus == -1
                           ? translate('not_ready_status')
                           : translate('connecting_status');
               final showOneTime = serverModel.approveMode != 'click' &&

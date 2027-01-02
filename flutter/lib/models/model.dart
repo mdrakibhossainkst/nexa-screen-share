@@ -1446,8 +1446,18 @@ class FfiModel with ChangeNotifier {
           id: peerId, key: 'nexa-display-selection'));
       final singleSession = connType == null ||
           bind.peerGetSessionsCount(id: peerId, connType: connType.index) <= 1;
+      // A saved choice for this peer wins. With no (usable) saved
+      // choice, a multi-display peer opens showing all displays side
+      // by side, like AnyDesk; picking a single display saves it.
+      final hasUsableSaved = savedDisplay != null &&
+          ((savedDisplay == kAllDisplayValue && _pi.displays.length > 1) ||
+              (savedDisplay >= 0 && savedDisplay < _pi.displays.length));
       final last = lastUserDisplay ??
-          (singleSession ? savedDisplay : null) ??
+          (singleSession
+              ? (hasUsableSaved
+                  ? savedDisplay
+                  : (_pi.displays.length > 1 ? kAllDisplayValue : null))
+              : null) ??
           _pi.currentDisplay;
       pendingMonitorRestore = (!isCache &&
               last != currentDisplay &&

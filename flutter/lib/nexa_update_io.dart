@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ffi';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -36,6 +37,43 @@ bool _isNewer(String latest, String current) {
   return false;
 }
 
+/// Pick the release asset for this platform. On Windows the MSI must
+/// match the running architecture (x86_64 vs aarch64/arm64): picking
+/// the last .msi in the list could hand an ARM64 machine the x64
+/// installer or the other way round.
+Map<String, dynamic>? _pickAsset(List<Map<String, dynamic>> assets) {
+  String nameOf(Map<String, dynamic> a) =>
+      (a['name'] ?? '').toString().toLowerCase();
+  if (Platform.isAndroid) {
+    for (final a in assets) {
+      if (nameOf(a).endsWith('.apk')) return a;
+    }
+    return null;
+  }
+  if (Platform.isMacOS) {
+    for (final a in assets) {
+      if (nameOf(a).endsWith('.dmg')) return a;
+    }
+    return null;
+  }
+  if (!Platform.isWindows) return null;
+  final msis = assets.where((a) => nameOf(a).endsWith('.msi')).toList();
+  if (msis.isEmpty) return null;
+  final isArm = Abi.current() == Abi.windowsArm64;
+  bool isArmAsset(String n) => n.contains('aarch64') || n.contains('arm64');
+  bool isX64Asset(String n) =>
+      n.contains('x86_64') || n.contains('x64') || n.contains('amd64');
+  for (final a in msis) {
+    final n = nameOf(a);
+    if (isArm ? isArmAsset(n) : isX64Asset(n)) return a;
+  }
+  // No architecture-tagged asset for this machine: only fall back to a
+  // single untagged MSI, never to the other architecture's installer.
+  final untagged =
+      msis.where((a) => !isArmAsset(nameOf(a)) && !isX64Asset(nameOf(a)));
+  return untagged.length == 1 ? untagged.first : null;
+}
+
 Future<void> _check() async {
   try {
     final resp = await http
@@ -51,13 +89,7 @@ Future<void> _check() async {
     final assets = (data['assets'] as List? ?? [])
         .whereType<Map<String, dynamic>>()
         .toList();
-    Map<String, dynamic>? asset;
-    for (final a in assets) {
-      final name = (a['name'] ?? '').toString();
-      if (Platform.isAndroid && name.endsWith('.apk')) asset = a;
-      if (Platform.isWindows && name.endsWith('.msi')) asset = a;
-      if (Platform.isMacOS && name.endsWith('.dmg')) asset = a;
-    }
+    final asset = _pickAsset(assets);
     if (asset == null) return;
     final name = asset['name'].toString();
     final size = (asset['size'] as num?)?.toInt() ?? 0;
