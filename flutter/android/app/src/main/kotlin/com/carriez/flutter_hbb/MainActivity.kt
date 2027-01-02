@@ -10,6 +10,11 @@ package com.carriez.flutter_hbb
 import ffi.FFI
 
 import android.app.Activity
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import androidx.core.app.NotificationCompat
+import androidx.core.content.FileProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -369,6 +374,58 @@ class MainActivity : FlutterActivity() {
                         )
                     }
                     result.success(true)
+                }
+                "nexa_notify_update" -> {
+                    try {
+                        val args = call.arguments as? Map<*, *>
+                        val title = args?.get("title") as? String ?: "Nexa Screen Share"
+                        val body = args?.get("body") as? String ?: ""
+                        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            nm.createNotificationChannel(
+                                NotificationChannel("nexa_update", "Updates", NotificationManager.IMPORTANCE_DEFAULT)
+                            )
+                        }
+                        val intent = Intent(this, MainActivity::class.java)
+                        val pi = PendingIntent.getActivity(
+                            this, 0, intent,
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                        )
+                        val notif = NotificationCompat.Builder(this, "nexa_update")
+                            .setSmallIcon(R.mipmap.ic_launcher)
+                            .setContentTitle(title)
+                            .setContentText(body)
+                            .setContentIntent(pi)
+                            .setAutoCancel(true)
+                            .build()
+                        nm.notify(90210, notif)
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("notify_failed", e.message, null)
+                    }
+                }
+                "nexa_install_apk" -> {
+                    try {
+                        val args = call.arguments as? Map<*, *>
+                        val path = args?.get("path") as? String
+                        if (path == null) {
+                            result.error("no_path", "path missing", null)
+                        } else {
+                            val file = File(path)
+                            val uri = FileProvider.getUriForFile(
+                                this, packageName + ".nexa.fileprovider", file
+                            )
+                            val intent = Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(uri, "application/vnd.android.package-archive")
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            startActivity(intent)
+                            result.success(true)
+                        }
+                    } catch (e: Exception) {
+                        result.error("install_failed", e.message, null)
+                    }
                 }
                 "cancel_notification" -> {
                     if (call.arguments is Int) {
