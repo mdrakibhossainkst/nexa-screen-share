@@ -1502,13 +1502,32 @@ jobs:
           echo "${{ secrets.NEXA_MAC_P12_BASE64 }}" | base64 --decode > /tmp/nexa-mac.p12
           security create-keychain -p nexa-build /tmp/nexa-build.keychain
           security unlock-keychain -p nexa-build /tmp/nexa-build.keychain
-          security import /tmp/nexa-mac.p12 -k /tmp/nexa-build.keychain -P "${{ secrets.NEXA_MAC_P12_PASSWORD }}" -T /usr/bin/codesign
+          if ! security import /tmp/nexa-mac.p12 -k /tmp/nexa-build.keychain -P "${{ secrets.NEXA_MAC_P12_PASSWORD }}" -T /usr/bin/codesign; then
+            # OpenSSL 3 writes PKCS#12 with AES-256/SHA-256 MAC, which macOS
+            # `security import` rejects ("MAC verification failed", run 148).
+            # Re-export the same cert/key with legacy PBE/MAC algorithms
+            # (same password, same identity) and import that instead.
+            echo "Direct p12 import failed; re-exporting with legacy algorithms"
+            OPENSSL="$(brew --prefix openssl@3 2>/dev/null)/bin/openssl"
+            if [ ! -x "$OPENSSL" ]; then brew install openssl@3; OPENSSL="$(brew --prefix openssl@3)/bin/openssl"; fi
+            "$OPENSSL" pkcs12 -in /tmp/nexa-mac.p12 -passin pass:"${{ secrets.NEXA_MAC_P12_PASSWORD }}" -nodes -out /tmp/nexa-mac.pem
+            "$OPENSSL" pkcs12 -export -certpbe PBE-SHA1-3DES -keypbe PBE-SHA1-3DES -macalg sha1 -in /tmp/nexa-mac.pem -out /tmp/nexa-mac-legacy.p12 -passout pass:"${{ secrets.NEXA_MAC_P12_PASSWORD }}"
+            security import /tmp/nexa-mac-legacy.p12 -k /tmp/nexa-build.keychain -P "${{ secrets.NEXA_MAC_P12_PASSWORD }}" -T /usr/bin/codesign
+          fi
           security set-key-partition-list -S apple-tool:,apple: -s -k nexa-build /tmp/nexa-build.keychain
           security list-keychains -d user -s /tmp/nexa-build.keychain $(security list-keychains -d user | tr -d '"')
+          # Finder detritus (FinderInfo xattr from the per-arch DMG) makes
+          # codesign reject the bundle; strip it first (run 148 attempt 2).
+          find "Nexa Screen Share.app" -name .DS_Store -delete
+          xattr -cr "Nexa Screen Share.app"
           codesign --force --deep --options runtime --entitlements flutter/macos/Runner/Release.entitlements --sign "Nexa Software Hub" --keychain /tmp/nexa-build.keychain "Nexa Screen Share.app"
           codesign --verify --deep --strict --verbose=2 "Nexa Screen Share.app"
           codesign -d -r- "Nexa Screen Share.app" 2>&1 | tee /tmp/designated-requirement.txt
-          grep -q "certificate leaf" /tmp/designated-requirement.txt || { echo "::error::Designated requirement has no certificate leaf - TCC permission would break on update"; exit 1; }
+          # A self-signed cert is its own root, so codesign writes
+          # "certificate root = H..." (not "certificate leaf"); that root
+          # hash is the stable identity TCC keys on. Accept either form,
+          # reject only an ad-hoc signature (no certificate at all).
+          grep -Eq "certificate (leaf|root)" /tmp/designated-requirement.txt || { echo "::error::Designated requirement has no certificate - TCC permission would break on update"; exit 1; }
           lipo -info "Nexa Screen Share.app/Contents/MacOS/Nexa Screen Share" || true
           rm -rf dmg-staging
           mkdir dmg-staging
