@@ -107,11 +107,22 @@ class _ConnectionPageState extends State<ConnectionPage> {
     showToast(translate('Copied'));
   }
 
-  void _openShareScreenTab() {
+  void _openShareScreenTab() async {
     // Android tabs: Connection, Chat, Share screen, Settings.
     final bar = navigationBarKey.currentWidget;
     if (bar is BottomNavigationBar) {
       bar.onTap?.call(2);
+    }
+    // One tap must make this phone reachable: start the screen-share
+    // service (asks for the screen-capture permission) so a desktop can
+    // connect with the ID/password above and see the full phone screen.
+    // If the service already runs but input control is off, guide the
+    // user to enable it so the desktop can also control this phone.
+    await Future.delayed(const Duration(milliseconds: 350));
+    if (!gFFI.serverModel.isStart) {
+      gFFI.serverModel.toggleService();
+    } else if (!gFFI.serverModel.inputOk) {
+      gFFI.serverModel.toggleInput();
     }
   }
 
